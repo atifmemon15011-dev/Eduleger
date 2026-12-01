@@ -118,6 +118,11 @@ export default function LoginPage() {
             {checking ? "Checking your account…" : "Sign in"}
           </Button>
         </form>
+        <div className="mt-4 rounded-lg border border-line bg-surface-muted p-3 text-center">
+          <Link to="/public-timetable" className="text-sm font-semibold text-primary hover:underline">
+            View Public University Timetable →
+          </Link>
+        </div>
         <div className="mt-5 border-t border-line pt-4 text-sm text-ink-muted">
           <p>Don't have an account yet?</p>
           <ul className="mt-2 flex flex-col gap-1">

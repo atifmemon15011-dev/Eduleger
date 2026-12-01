@@ -1,0 +1,1 @@
+React pages for user login, role-based registration (HOD/faculty/student), and one-time system bootstrap that locks the on-chain root address.

@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: backend/workload_domain
+title: Faculty Workload Ledger Domain
+scope:
+    - backend/app/models/workload.py
+    - backend/app/services/workload.py
+    - backend/app/services/occurrences.py
+source_files: []
+depends_on: []
+related_to:
+    - path: contracts

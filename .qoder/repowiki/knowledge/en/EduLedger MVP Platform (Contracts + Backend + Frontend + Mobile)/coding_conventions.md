@@ -1,0 +1,2 @@
+- Contract deployment outputs (address + ABI) are persisted under `contracts/deployed/*.json` and consumed by the backend via `ATTENDANCE_LEDGER_ARTIFACT` / `AUDIT_TRAIL_CONTRACT_ADDRESS` env vars rather than hard-coded addresses.
+- Each child service declares its own dependency manifest (`package.json` for JS/TS children, `requirements.txt` for the backend) and is started independently from the repo root.

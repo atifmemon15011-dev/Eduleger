@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: ""
+title: EduLedger MVP Platform (Contracts + Backend + Frontend + Mobile)
+scope:
+    - README.md
+    - .gitignore
+    - mock_phase_2_11_ui.cjs
+    - package-lock.json
+source_files: []
+depends_on: []
+related_to: []

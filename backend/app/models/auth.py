@@ -97,6 +97,7 @@ class User(db.Model):
 
     # Default True; can be flagged False (e.g. anti-spam account block).
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    is_hod = db.Column(db.Boolean, nullable=False, default=False)
 
     # IPFS CID of the pinned profile metadata (D7). Used for roles without a
     # profile row (HOD); null when IPFS was unreachable at registration.
@@ -118,14 +119,19 @@ class User(db.Model):
 
     def to_dict(self) -> dict:
         """JSON-friendly view of the user - never exposes password_hash."""
+        emp_id = None
+        if self.role in (UserRole.FACULTY, UserRole.HOD) and self.faculty_profile is not None:
+            emp_id = self.faculty_profile.employee_id
         return {
             "id": self.id,
             "role": self.role.value if hasattr(self.role, "value") else str(self.role),
             "email": self.email,
             "fullName": self.full_name,
             "department": self.department,
+            "employeeId": emp_id,
             "createdAt": iso_z(self.created_at) if self.created_at else None,
             "isActive": self.is_active,
+            "isHod": bool(getattr(self, "is_hod", False)),
         }
 
 

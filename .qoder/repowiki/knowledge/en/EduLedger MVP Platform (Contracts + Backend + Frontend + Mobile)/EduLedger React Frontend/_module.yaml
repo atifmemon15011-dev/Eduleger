@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: frontend
+title: EduLedger React Frontend
+scope:
+    - frontend/
+source_files: []
+depends_on: []
+related_to:
+    - path: backend/auth_session
+    - path: backend/governance_domain
+    - path: backend/grades_domain
+    - path: backend/timetable_domain

@@ -1,0 +1,1 @@
+The on-chain client requires `npm run deploy:workload` to produce `contracts/deployed/WorkloadLedger.json` (or explicit `WORKLOAD_LEDGER_CONTRACT_ADDRESS` + `WORKLOAD_LEDGER_ARTIFACT` config); the signer account must hold `BACKEND_ROLE` on the deployed WorkloadLedger contract.

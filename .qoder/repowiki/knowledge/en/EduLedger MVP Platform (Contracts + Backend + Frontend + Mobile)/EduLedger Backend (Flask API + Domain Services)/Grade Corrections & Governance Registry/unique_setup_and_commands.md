@@ -1,0 +1,1 @@
+The governance client requires `npm run deploy:governance` to produce `contracts/deployed/GovernanceRegistry.json` (or `GOVERNANCE_REGISTRY_ARTIFACT` / `GOVERNANCE_CONTRACT_ADDRESS` Flask config overrides); `lock_root()` must be called by the same account that deployed the registry (`BACKEND_SIGNER_PRIVATE_KEY`), otherwise the contract rejects with `NotDeployer`.

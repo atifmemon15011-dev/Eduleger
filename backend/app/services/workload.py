@@ -161,12 +161,16 @@ def log_workload(class_id: int, professor_id: int, status: str) -> dict:
             "(possible duplicate log or missing BACKEND_ROLE)",
         )
 
-    block = w3.eth.get_block(receipt.blockNumber)
+    try:
+        _ts = int(w3.eth.get_block(receipt.blockNumber).timestamp)
+    except Exception:
+        import time
+        _ts = int(time.time())
     return {
         # hexbytes >= 2.0 drops the 0x prefix from .hex(); keep the canonical form.
         "transaction_hash": Web3.to_hex(receipt.transactionHash),
         "block_number": receipt.blockNumber,
-        "logged_at": int(block.timestamp),
+        "logged_at": _ts,
         "signer": signer.address,
     }
 

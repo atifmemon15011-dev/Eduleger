@@ -277,7 +277,7 @@ function MoveChoices({ row, user, term, periods, snapshot, onSubmit, busy }) {
       </fieldset>
       {snapshot.unavailable ? <StatusBanner tone="info">Moving is disabled until the dated data finishes refreshing successfully. If the refresh failed, use Retry occurrences above.</StatusBanner>
         : snapshot.capped ? <StatusBanner tone="warning">The dated listing reached its API limit. Availability cannot be checked reliably, so moving is disabled.</StatusBanner> : null}
-      <Button type="submit" loading={busy} disabled={!valid}>Confirm move this occurrence</Button>
+      <Button type="submit" loading={busy} disabled={!valid}>Confirm Reschedule Class</Button>
     </form>
   );
 }
@@ -297,7 +297,8 @@ function OccurrenceDetail({ row: initial, user, week, periods, snapshot, onChang
   }, []);
   const canChange = row.id != null && !["HOLIDAY", "CANCELLED"].includes(row.state)
     && ((user.role === "FACULTY" && row.professorId === user.id)
-      || (user.role === "HOD" && row.department && row.department === user.department));
+      || (user.role === "HOD" && row.department && row.department === user.department)
+      || user.role === "ADMIN");
   async function submit(kind, body) {
     if (!canChange || pending.current) return;
     pending.current = true;
@@ -339,13 +340,13 @@ function OccurrenceDetail({ row: initial, user, week, periods, snapshot, onChang
         {row.sessionGroupId ? <p className="mt-3 text-xs text-warning">This is one period of a paired lab. Moving it does not move its partner; the server reports a lab-group split.</p> : null}
         {canChange ? <>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="danger" disabled={state.busy} aria-pressed={action === "cancel"} onClick={() => { setAction("cancel"); setState((prev) => ({ ...prev, error: null, result: null })); }}>Cancel this occurrence</Button>
-            <Button variant="secondary" disabled={state.busy} aria-pressed={action === "move"} onClick={() => { setAction("move"); setState((prev) => ({ ...prev, error: null, result: null })); }}>Move this occurrence</Button>
+            <Button variant="danger" disabled={state.busy} aria-pressed={action === "cancel"} onClick={() => { setAction("cancel"); setState((prev) => ({ ...prev, error: null, result: null })); }}>Cancel Class</Button>
+            <Button variant="secondary" disabled={state.busy} aria-pressed={action === "move"} onClick={() => { setAction("move"); setState((prev) => ({ ...prev, error: null, result: null })); }}>Reschedule Class</Button>
           </div>
           {action === "cancel" ? <form className="mt-4 space-y-3" onSubmit={(event) => { event.preventDefault(); if (reasonValid(reason)) submit("cancel", { reason: reasonText(reason) }); }}>
             <label className={LABEL}>Cancellation reason<input className={INPUT} required disabled={state.busy} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
             <p className="text-xs text-ink-muted">At least 3 non-whitespace characters. Only this dated occurrence will be cancelled.</p>
-            <Button type="submit" variant="danger" loading={state.busy} disabled={!reasonValid(reason)}>Confirm cancel this occurrence</Button>
+            <Button type="submit" variant="danger" loading={state.busy} disabled={!reasonValid(reason)}>Confirm Cancel Class</Button>
           </form> : null}
           {action === "move" ? <MoveChoices row={row} user={user} term={week.term} periods={periods} snapshot={snapshot} busy={state.busy} onSubmit={(body) => submit("move", body)} /> : null}
         </> : <p className="mt-4 text-sm text-ink-muted">{row.id == null ? "This is a virtual holiday/cancellation record, not an editable occurrence." : "Single-occurrence actions are available only to the owning faculty or the occurrence's department HOD, and not for holiday/cancelled records."}</p>}

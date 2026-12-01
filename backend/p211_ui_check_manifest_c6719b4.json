@@ -1,0 +1,231 @@
+{
+  "database": "eduledger_test_p211_ui_f825c700d8284a40",
+  "timezone": "Asia/Karachi",
+  "accounts": [
+    {
+      "id": 1,
+      "role": "FACULTY",
+      "email": "p211.ui.faculty@example.edu",
+      "fullName": "Phase 2.11 UI Faculty",
+      "department": "Phase 2.11 UI Computer Science",
+      "createdAt": "2026-11-21T22:45:14.907866+00:00",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "role": "HOD",
+      "email": "p211.ui.hod@example.edu",
+      "fullName": "Phase 2.11 UI HOD",
+      "department": "Phase 2.11 UI Computer Science",
+      "createdAt": "2026-11-21T22:45:14.907866+00:00",
+      "isActive": true
+    }
+  ],
+  "password_sources": [
+    "P211_UI_FACULTY_PASSWORD",
+    "P211_UI_HOD_PASSWORD"
+  ],
+  "faculty_employee_id": "P211-UI-FACULTY-001",
+  "term": {
+    "id": 1,
+    "name": "Phase 2.11 UI Future Week",
+    "startDate": "2026-11-23",
+    "endDate": "2026-11-27",
+    "isActive": true
+  },
+  "section": {
+    "id": 1,
+    "programme": "BS CS P211 UI",
+    "batchYear": 2026,
+    "letter": "A",
+    "department": "Phase 2.11 UI Computer Science",
+    "label": "BS CS P211 UI \u00b7 2026 \u00b7 A"
+  },
+  "offering": {
+    "id": 1,
+    "termId": 1,
+    "sectionId": 1
+  },
+  "rooms": [
+    {
+      "id": 1,
+      "name": "P211 UI Lecture A",
+      "type": "LECTURE",
+      "block": "P211 UI",
+      "capacity": 30,
+      "department": "Phase 2.11 UI Computer Science"
+    },
+    {
+      "id": 2,
+      "name": "P211 UI Lecture B",
+      "type": "LECTURE",
+      "block": "P211 UI",
+      "capacity": 30,
+      "department": "Phase 2.11 UI Computer Science"
+    }
+  ],
+  "periods": [
+    {
+      "id": 1,
+      "ordinal": 1,
+      "label": "P1",
+      "startTime": "08:40",
+      "endTime": "09:30",
+      "isBreak": false
+    },
+    {
+      "id": 2,
+      "ordinal": 2,
+      "label": "P2",
+      "startTime": "09:30",
+      "endTime": "10:20",
+      "isBreak": false
+    },
+    {
+      "id": 3,
+      "ordinal": 3,
+      "label": "P3",
+      "startTime": "10:20",
+      "endTime": "11:10",
+      "isBreak": false
+    },
+    {
+      "id": 4,
+      "ordinal": null,
+      "label": "Break",
+      "startTime": "11:10",
+      "endTime": "11:30",
+      "isBreak": true
+    },
+    {
+      "id": 5,
+      "ordinal": 4,
+      "label": "P4",
+      "startTime": "11:30",
+      "endTime": "12:20",
+      "isBreak": false
+    },
+    {
+      "id": 6,
+      "ordinal": 5,
+      "label": "P5",
+      "startTime": "12:20",
+      "endTime": "13:10",
+      "isBreak": false
+    },
+    {
+      "id": 7,
+      "ordinal": 6,
+      "label": "P6",
+      "startTime": "13:10",
+      "endTime": "14:00",
+      "isBreak": false
+    }
+  ],
+  "counts": {
+    "users": 2,
+    "faculty_profiles": 1,
+    "sections": 1,
+    "terms": 1,
+    "term_offerings": 1,
+    "courses": 4,
+    "rooms": 2,
+    "periods": 7,
+    "timetable_slots": 4,
+    "scheduled_classes": 4
+  },
+  "all_other_model_tables": 0,
+  "occurrences": {
+    "holiday": {
+      "id": 1,
+      "professorId": 1,
+      "room": "P211 UI Lecture A",
+      "startTime": "2026-11-23T03:40:00+00:00",
+      "courseId": "P211HOL",
+      "courseCode": "P211HOL",
+      "dayOfWeek": 0,
+      "endTime": "2026-11-23T04:30:00+00:00",
+      "slotId": 1,
+      "termId": 1,
+      "sessionGroupId": null,
+      "date": "2026-11-23",
+      "period": "P1"
+    },
+    "cancel": {
+      "id": 2,
+      "professorId": 1,
+      "room": "P211 UI Lecture A",
+      "startTime": "2026-11-24T04:30:00+00:00",
+      "courseId": "P211CAN",
+      "courseCode": "P211CAN",
+      "dayOfWeek": 1,
+      "endTime": "2026-11-24T05:20:00+00:00",
+      "slotId": 2,
+      "termId": 1,
+      "sessionGroupId": null,
+      "date": "2026-11-24",
+      "period": "P2"
+    },
+    "move": {
+      "id": 3,
+      "professorId": 1,
+      "room": "P211 UI Lecture A",
+      "startTime": "2026-11-25T05:20:00+00:00",
+      "courseId": "P211MOV",
+      "courseCode": "P211MOV",
+      "dayOfWeek": 2,
+      "endTime": "2026-11-25T06:10:00+00:00",
+      "slotId": 3,
+      "termId": 1,
+      "sessionGroupId": null,
+      "date": "2026-11-25",
+      "period": "P3"
+    },
+    "room_visibility": {
+      "id": 4,
+      "professorId": 1,
+      "room": "P211 UI Lecture B",
+      "startTime": "2026-11-26T03:40:00+00:00",
+      "courseId": "P211ROOM",
+      "courseCode": "P211ROOM",
+      "dayOfWeek": 3,
+      "endTime": "2026-11-26T04:30:00+00:00",
+      "slotId": 4,
+      "termId": 1,
+      "sessionGroupId": null,
+      "date": "2026-11-26",
+      "period": "P1"
+    }
+  },
+  "browser_paths": {
+    "faculty": "/timetable?view=teacher&id=1&term=1&mode=dated&week=2026-11-23",
+    "hod": "/timetable?view=class&id=1&term=1&mode=dated&week=2026-11-23"
+  },
+  "holiday_test": {
+    "date_from": "2026-11-23",
+    "date_to": "2026-11-23",
+    "scope": "DEPARTMENT",
+    "reason": "Phase 2.11 UI holiday validation",
+    "expected_counts": {
+      "removed": 1,
+      "kept_started": 0,
+      "kept_logged": 0
+    }
+  },
+  "move_destination": {
+    "date": "2026-11-27",
+    "day_of_week": 4,
+    "period": "P4",
+    "period_id": 5,
+    "room": "P211 UI Lecture B",
+    "room_id": 2,
+    "reason": "Phase 2.11 UI move validation"
+  },
+  "limitations": [
+    "No ADMIN, student, started-retention, session_already_started or past-occurrence fixture.",
+    "Closure reason is optional (omitted/blank is stored as \"\"); a supplied reason, like a cancel/move reason, needs at least 3 non-whitespace characters. This fixture exercises only a supplied closure reason.",
+    "Move choices are advisory; the existing API makes the final validation.",
+    "The isolated serving process needs independent chain isolation and scheduler configuration.",
+    "Do not extend the holiday across cancellation, move or destination dates."
+  ]
+}

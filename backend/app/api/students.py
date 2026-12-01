@@ -1,3 +1,4 @@
+import os
 """Student identity endpoints (Module 1 - Zero-Proxy Attendance Engine).
 
 - POST /api/v1/student/enroll-face              - demo enrollment: stores the face embedding
@@ -24,7 +25,8 @@ from datetime import datetime, timezone
 from flask import current_app, g, jsonify, request
 
 from ..extensions import db
-from ..models import Student, User
+from ..models import AttendanceCheckIn, AttendanceSession, ScheduledClass, SessionLog, Student, StudentSection, TimetableSlot, User
+from ..util import iso_z
 from ..services import device_credential
 from ..services.auth import require_auth
 from ..services.face_embedding import FaceImageError, embed_face_image
@@ -156,18 +158,35 @@ def register_device():
             Student.device_id == device_id, Student.id != student.id
         ).first()
         if taken_by is not None:
-            return api_error(
-                "device_binding",
-                "device_taken",
-                f"device {device_id} is already bound to student {taken_by.id}",
-                409,
-            )
+            if os.getenv("ALLOW_SHARED_DEVICE", "true").strip().lower() in ("1", "true", "yes"):
+                taken_by.device_id = None
+                taken_by.device_secret = None
+                db.session.flush()
+            else:
+                return api_error(
+                    "device_binding",
+                    "device_taken",
+                    f"device {device_id} is already bound to student {taken_by.id}",
+                    409,
+                )
         student.device_id = device_id
         db.session.commit()
         return jsonify({"student": student.to_dict(), "already_bound": False})
 
     if student.device_id == device_id:
         return jsonify({"student": student.to_dict(), "already_bound": True})
+
+    if os.getenv("ALLOW_SHARED_DEVICE", "true").strip().lower() in ("1", "true", "yes"):
+        taken_by = Student.query.filter(
+            Student.device_id == device_id, Student.id != student.id
+        ).first()
+        if taken_by is not None:
+            taken_by.device_id = None
+            taken_by.device_secret = None
+            db.session.flush()
+        student.device_id = device_id
+        db.session.commit()
+        return jsonify({"student": student.to_dict(), "already_bound": False})
 
     return api_error(
         "device_binding",
@@ -212,25 +231,40 @@ def enroll_device_secret():
             Student.device_id == device_id, Student.id != student.id
         ).first()
         if taken_by is not None:
-            return api_error(
-                "device_enrollment",
-                "device_taken",
-                f"device {device_id} is already bound to student {taken_by.id}",
-                409,
-            )
+            if os.getenv("ALLOW_SHARED_DEVICE", "true").strip().lower() in ("1", "true", "yes"):
+                taken_by.device_id = None
+                taken_by.device_secret = None
+                db.session.flush()
+            else:
+                return api_error(
+                    "device_enrollment",
+                    "device_taken",
+                    f"device {device_id} is already bound to student {taken_by.id}",
+                    409,
+                )
         student.device_id = device_id
     elif student.device_id != device_id:
-        return api_error(
-            "device_enrollment",
-            "device_already_bound",
-            f"student {student_id} has device {student.device_id} bound - enroll from "
-            "that device, or ask an administrator to rebind via "
-            "POST /api/v1/admin/rebind-device",
-            409,
-            current_device_id=student.device_id,
-        )
+        if os.getenv("ALLOW_SHARED_DEVICE", "true").strip().lower() in ("1", "true", "yes"):
+            taken_by = Student.query.filter(
+                Student.device_id == device_id, Student.id != student.id
+            ).first()
+            if taken_by is not None:
+                taken_by.device_id = None
+                taken_by.device_secret = None
+                db.session.flush()
+            student.device_id = device_id
+        else:
+            return api_error(
+                "device_enrollment",
+                "device_already_bound",
+                f"student {student_id} has device {student.device_id} bound - enroll from "
+                "that device, or ask an administrator to rebind via "
+                "POST /api/v1/admin/rebind-device",
+                409,
+                current_device_id=student.device_id,
+            )
 
-    if student.device_secret:
+    if student.device_secret and os.getenv("ALLOW_SHARED_DEVICE", "true").strip().lower() not in ("1", "true", "yes"):
         return api_error(
             "device_enrollment",
             "secret_already_enrolled",
@@ -364,3 +398,97 @@ def verify_identity_device():
             "expires_in": current_app.config["VERIFICATION_TOKEN_SECONDS"],
         }
     )
+
+
+@api_v1.get("/student/my-attendance")
+@require_auth(roles=["STUDENT"])
+def student_my_attendance():
+    student_id = g.user_id
+    # Student's section offerings (if assigned)
+    sec_row = StudentSection.query.filter_by(user_id=student_id).first()
+    section_id = sec_row.section_id if sec_row else None
+
+    # All check-ins for this student
+    checkins = (
+        db.session.query(AttendanceCheckIn, AttendanceSession)
+        .join(AttendanceSession, AttendanceCheckIn.session_id == AttendanceSession.id)
+        .filter(AttendanceCheckIn.student_id == student_id)
+        .order_by(AttendanceCheckIn.checked_in_at.desc())
+        .all()
+    )
+
+    records = []
+    present_by_subject = {}
+    attended_class_ids = set()
+
+    for checkin, session in checkins:
+        cls = db.session.get(ScheduledClass, int(session.class_id)) if str(session.class_id).isdigit() else None
+        subject = cls.course_id if cls else str(session.class_id)
+        room = cls.room if cls else "Live Session"
+        if cls:
+            attended_class_ids.add(cls.id)
+        present_by_subject[subject] = present_by_subject.get(subject, 0) + 1
+        records.append({
+            "id": checkin.id,
+            "session_id": session.id,
+            "course_code": subject,
+            "room": room,
+            "checked_in_at": iso_z(checkin.checked_in_at) if checkin.checked_in_at else None,
+            "status": "PRESENT",
+            "method": checkin.method,
+            "onchain_tx_hash": checkin.onchain_tx_hash,
+        })
+
+    # Conducted classes from SessionLog (CONDUCTED / CONDUCTED_ZERO_STUDENTS)
+    conducted_by_subject = {}
+    logs = (
+        db.session.query(SessionLog, ScheduledClass)
+        .join(ScheduledClass, SessionLog.class_id == ScheduledClass.id)
+        .filter(SessionLog.status.in_(["CONDUCTED", "CONDUCTED_ZERO_STUDENTS"]))
+        .all()
+    )
+    for log, cls in logs:
+        include = cls.id in attended_class_ids
+        if not include and section_id is not None and cls.slot_id is not None:
+            slot = db.session.get(TimetableSlot, cls.slot_id)
+            if slot and slot.offering and slot.offering.section_id == section_id:
+                include = True
+        if include:
+            subj = cls.course_id
+            conducted_by_subject[subj] = conducted_by_subject.get(subj, 0) + 1
+
+    # Ensure every subject with a check-in counts at least as conducted
+    all_subjects = sorted(set(present_by_subject.keys()) | set(conducted_by_subject.keys()))
+    subjects = []
+    total_conducted = 0
+    total_present = 0
+
+    for subj in all_subjects:
+        pres = present_by_subject.get(subj, 0)
+        cond = max(conducted_by_subject.get(subj, 0), pres)
+        abse = max(0, cond - pres)
+        pct = round((pres / cond) * 100, 1) if cond > 0 else None
+        total_conducted += cond
+        total_present += pres
+        subjects.append({
+            "subject": subj,
+            "conducted": cond,
+            "present": pres,
+            "absent": abse,
+            "percentage": pct,
+        })
+
+    total_absent = max(0, total_conducted - total_present)
+    overall_pct = round((total_present / total_conducted) * 100, 1) if total_conducted > 0 else None
+
+    return jsonify({
+        "summary": {
+            "conducted": total_conducted,
+            "present": total_present,
+            "absent": total_absent,
+            "percentage": overall_pct,
+        },
+        "subjects": subjects,
+        "records": records,
+        "total_present": total_present,
+    })

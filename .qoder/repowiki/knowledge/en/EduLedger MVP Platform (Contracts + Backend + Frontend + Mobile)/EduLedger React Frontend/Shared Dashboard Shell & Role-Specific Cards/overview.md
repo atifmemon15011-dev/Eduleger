@@ -1,0 +1,1 @@
+Reusable React components that render the role dashboard shell and per-role cards for dated timetable occurrences, monthly attendance export, and grade-correction review.

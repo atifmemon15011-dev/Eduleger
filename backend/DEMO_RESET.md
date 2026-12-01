@@ -19,6 +19,258 @@ $Repo = "d:\Study\GCUH\FYP\EduLedger Everything\EduLedger"
 $Api = "http://127.0.0.1:5000/api/v1"
 ```
 
+## Isolated Phase 2.11 check - status and remaining fresh-machine steps
+
+This is a separate workflow, not permission to follow the full-reset, bootstrap,
+attendance/workload, installation or smoke-test steps below. Use the real
+frontend/backend, never `mock_phase_2_11_ui.cjs`, for integration verification.
+
+### Verification record: historical passes and latest scoped check
+
+The following results were already reported in this conversation. Historical
+passes remain recorded as passes; not rerunning them during the latest browser
+check does not make them unverified overall. No tests, build, SQL or browser
+checks were rerun during this documentation/shutdown follow-up.
+
+| Check | Reported result | Latest scoped browser check |
+|---|---|---|
+| `test_timetable_v2.py` | All 73 steps passed, including step 72 | Not rerun |
+| `test_timetable.py` | 17/17 passed | Not rerun |
+| Frontend production build | Succeeded; chunk warning was non-fatal | Not rebuilt |
+| `smoke_test_full.py` | Previously reported 32/32 passed | Not rerun |
+| Real Phase 2.11 frontend/backend browser check | Passed as reported below | Performed and passed |
+| Clean-Windows rehearsal | Unverified | Not performed |
+
+### Latest isolated check: passed on the existing Windows environment
+
+This was a real frontend/backend check on the existing development machine,
+not a clean-machine rehearsal, a rerun of the full regression suite, or
+verification of every Phase 2.11 error path.
+
+- Running the existing backend venv from `backend` passed numeric configuration,
+  timezone data and guarded app-factory/occurrence-date checks. A quoting error
+  in the initial diagnostic was corrected with a PowerShell here-string.
+- Read-only source identity inspection verified loopback `eduledger_db`; no
+  application data was read/copied or changed. It reproduced `ValueError` at
+  the address guard: `inet_server_addr()::text` includes a network mask.
+  `host(inet_server_addr())` was verified as a valid loopback address, and the
+  fixture's identity query now uses it. This is a confirmed pre-schema defect
+  consistent with the earlier failure, not proof of that historical invocation.
+- Exactly one new empty database was created from `template0`:
+  `eduledger_test_p211_ui_f825c700d8284a40`. Its empty-catalog, identity,
+  exclusive-use and public-schema CREATE guards passed. The fixture ran once:
+  seven periods, four slots, four future occurrences and two accounts; all
+  other model tables were empty. The retained fixture week is
+  `2026-11-23` through `2026-11-27`.
+- The existing source database was never mutated. Failed target
+  `eduledger_test_p211_ui_2df999f5cd91` and all other existing test databases
+  were never connected to, reused, migrated, dropped or cleaned.
+- The real backend served only the new target on loopback port 5011, with
+  `initialise_database=False`, scheduler off, Redis empty and the RPC target
+  set to loopback port 1. A temporary socket guard refused other Python
+  connections, and an HTTP allowlist blocked unrelated actions before their
+  handlers ran. The existing port-5000 process/PID 31436 was not used/stopped.
+- Real Vite used loopback port 5174 and a temporary config overriding BOTH
+  `/api` and `/socket.io` to 5011. Tracked `frontend/vite.config.js` is unchanged.
+  The first backend launch was unreachable (proxy 500); an explicit venv
+  launch fixed readiness. Its exact earlier exit cause was not established.
+- Governance status returned 503 `blockchain_unavailable` through the proxy;
+  the login form remained usable, and real authentication returned 200.
+  Authentication-module calls/direct timetable navigation were used; this is
+  not a complete dashboard or login-redirect regression check. Incidental
+  dashboard reads outside the allowlist were blocked, not exercised as tests.
+- HOD's blank-reason holiday returned 201 with removed=1, kept_started=0 and
+  kept_logged=0. The dated view displayed the virtual holiday with muted,
+  dashed styling and preserved every other target. Empty/space-only closure
+  input enabled submission; `ab` and `a b` disabled it.
+- Faculty cancellation and Friday-P4/room-B move each returned 200. Refresh
+  showed the cancellation styling and moved date/room, with Wednesday's dated
+  source cell empty. HOD class/room views and the repeating pattern were also
+  inspected. The pattern still contains the Wednesday-P3/room-A slot.
+- Required cancel/move controls rejected blank/space-only and short reasons.
+  The move control, with a valid room/destination selected, also rejected
+  `a b`, `a\tb`, `a\u0085b` and two emoji; `  ab c  ` enabled it (three
+  non-whitespace characters). No additional valid mutations were submitted.
+- One short-reason closure request and twelve cancel/move requests (omitted,
+  null, empty, spaces, `a b`, tab for each action) returned 400 `invalid_reason`.
+  Initially mistyped cancellation/move check paths were corrected to
+  `/api/v1/faculty/occurrences/<id>/<action>`; the wrong-path 403s are NOT
+  evidence about reason validation. Correct-route before/after data matched.
+- Final read-only assertions passed: one blank-reason closure; exactly three
+  audits with reasons `""`, `"ab c"`, `"ab c"`; three remaining occurrences;
+  unchanged cancellation/room-visibility rows and all four pattern slots;
+  move at Friday P4/room B. Attendance sessions/check-ins, workload sessions/
+  logs and substitute tokens remained zero. Rejected requests added no audits.
+- Evidence is retained in `backend/p211_ui_check_*_c6719b4.json`, local service
+  logs and `.e2e-tmp/` screenshots, including
+  `p211-hod-class-grid-reload-verify.png` and `p211-move-panel-valid-reason.png`.
+  These files contain no passwords, tokens or database connection URLs.
+- No installs, shared-chain access/writes, bootstrap/admin, attendance actions,
+  full smoke, migrations, staging or commits occurred. The database is retained
+  with its verified future exception state; never rerun the fixture on it.
+
+Service lifecycle note: the original shutdown ownership inspection was denied
+by the sandbox (`CimException`); no process was stopped. The subsequent
+shutdown-only follow-up confirmed that backend PIDs 13180/24964 were still
+`python.exe` processes running the temporary controller's `serve` command.
+The controller has no shutdown mode. A guarded PID-specific shutdown attempt
+failed at its ownership recheck inside the sandbox (`CimException`), before
+either stop call. Final process/port inspection confirmed both backend PIDs
+still running and port 5011 listening on 127.0.0.1 under PID 13180. Vite PID
+6220 was already absent, and port 5174 was not listening. No process was stopped
+in this follow-up; PID 31436 and all other processes were untouched.
+Temporary `backend/.p211_session_c6719b4.py` and
+`frontend/.p211_proxy_c6719b4.mjs` are retained untracked with the evidence.
+Their isolation settings are verification tooling, not new product guarantees.
+Any later shutdown requires a fresh identity/ownership check with appropriate
+access; do not stop by stale PID alone, and never stop the port-5000 process.
+
+### Password correction and pre-schema diagnosis
+
+`[Environment]::SetEnvironmentVariable($Name, 'Process')` selects the two-string
+`(name, value)` overload and stores literal `Process`, not the converted password.
+The full pasted function is not available in this runbook. Use this replacement;
+it supplies all three arguments, validates the length and frees the BSTR:
+
+```powershell
+function Set-P211Password {
+    param(
+        [Parameter(Mandatory=$true)]
+        [ValidateSet('P211_UI_FACULTY_PASSWORD', 'P211_UI_HOD_PASSWORD')]
+        [string]$Name
+    )
+    $Secret = Read-Host "$Name (12-128 characters)" -AsSecureString
+    $Pointer = [IntPtr]::Zero
+    $Plain = $null
+    try {
+        $Pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secret)
+        $Plain = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Pointer)
+        if ($Plain.Length -lt 12 -or $Plain.Length -gt 128 -or
+            [string]::IsNullOrWhiteSpace($Plain)) {
+            throw 'Fixture password must be nonblank and 12-128 characters.'
+        }
+        [Environment]::SetEnvironmentVariable(
+            $Name, $Plain, [EnvironmentVariableTarget]::Process
+        )
+    } finally {
+        if ($Pointer -ne [IntPtr]::Zero) {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Pointer)
+        }
+        $Plain = $null
+        $Secret.Dispose()
+    }
+}
+Set-P211Password 'P211_UI_FACULTY_PASSWORD'
+Set-P211Password 'P211_UI_HOD_PASSWORD'
+```
+
+The same BSTR conversion and three-argument process setter were exercised with
+two temporary fixture secrets; both password sources passed validation and real
+authentication succeeded. The interactive `Read-Host` path itself was not a
+clean-machine rehearsal. Do not print passwords or capture secret-bearing
+environment values. The process environment necessarily contains plaintext for
+the helper; do not persist it in files or reports. Literal `Process` has seven
+characters and should produce a password refusal, not bare `ValueError`; that
+mistake alone does not explain the earlier output.
+
+Numeric `int`/`float` configuration imports and `Asia/Karachi` timezone resolution
+passed in this environment, including the guarded app-factory path with no DB
+connection/schema/network. They remain prerequisites to check on a fresh Windows
+machine; missing timezone data or malformed effective settings can still fail
+there. Existing process values can override dotenv values. Initial DB_URL parser
+errors are wrapped as `FixtureRefused`; the reproduced bare ValueError instead
+came from address normalization in the identity guard.
+
+Use the backend working directory and existing venv for a fresh preflight. The
+here-string avoids the earlier PowerShell/Python quoting error and emits only
+exception class names on failure:
+
+```powershell
+Set-Location "$Repo\backend"
+$env:FLASK_CONFIG = 'development'
+$env:SCHEDULER_ENABLED = 'false'
+$env:REDIS_URL = ''
+$env:TIMETABLE_TIMEZONE = 'Asia/Karachi'
+$env:HARDHAT_RPC_URL = 'http://127.0.0.1:1'
+@'
+import sys
+try:
+    from app.config import BaseConfig
+    print('Numeric configuration: OK')
+    from zoneinfo import ZoneInfo
+    ZoneInfo('Asia/Karachi')
+    print('Timezone: OK')
+except Exception as exc:
+    print('Preflight failed:', type(exc).__name__)
+    sys.exit(1)
+'@ | .\venv\Scripts\python.exe -
+if ($LASTEXITCODE -ne 0) { throw 'Preflight failed; diagnose before preparing a database.' }
+```
+
+Collect the exact interpreter/script paths, complete redacted stdout/stderr,
+nonsecret numeric configuration provenance, and password presence/length only.
+If a failure is ambiguous, collect sanitized stage/class and traceback file/
+function/line locations only; never report source lines, raw exception messages,
+connection URLs or locals. Diagnose and apply a focused in-scope correction
+before rerunning an affected check; never repeat an unchanged failing command.
+Stop for dependencies, schema/migration changes, unsafe targets or access blockers.
+
+### Procedure and remaining clean-machine verification
+
+1. Verify the source connection is loopback PostgreSQL and actually resolves to
+   `eduledger_db` using read-only identity inspection before provisioning anything.
+   Do not mutate or copy its application data. Never connect to, drop or reuse
+   `eduledger_test_p211_ui_2df999f5cd91` or any existing test database.
+2. Provision exactly ONE new empty `eduledger_test_p211_ui_<unique_suffix>` database,
+   not a clone of `eduledger_db`; record its name without credentials. Verify the
+   new identity, emptiness, public-schema CREATE privilege and exclusive use.
+   Supply its exact DB_URL in a fresh process; do not edit `backend/.env`.
+3. Run `seed_phase_2_11_ui.py` once with both corrected passwords and scheduler
+   off. Diagnose any failure without rerunning on a prepared/nonempty target.
+   A separately authorized fresh target needs a different unique name. On success,
+   retain the manifest: seven periods, four pattern slots and four future-only
+   occurrences, plus two accounts. The helper commits schema/periods separately
+   and does not clean up. Leave the new database intact even after failure.
+4. Serve only that exact new database with `SCHEDULER_ENABLED=false`,
+   `HARDHAT_RPC_URL=http://127.0.0.1:1`, `TIMETABLE_TIMEZONE=Asia/Karachi` and
+   `REDIS_URL=''`, all set before importing the app. Verify the connected database
+   identity before serving. Use the factory with `initialise_database=False`, a
+   loopback listener and no reloader. Do not reuse the unverified port-5000 server.
+5. Start real Vite on a separate origin/strict port, forwarding BOTH `/api` and
+   `/socket.io` to the isolated backend. The shipped proxy targets port 5000;
+   changing only Vite's port does not retarget its API. Prefer an in-memory launch
+   override without product-file edits. Use separate browser authentication state.
+   Verify port 1 is not serving RPC. The expected login governance-status failure
+   must stay local. Login-form tolerance was browser-confirmed on the existing
+   machine; verify it again during any clean-machine rehearsal.
+6. Use the manifest's accounts, dates and browser paths. Check future timetable
+   rendering, the HOD department-scoped closure on ONLY the holiday date, optional
+   blank reason, short/internal-whitespace refusals (`a b`), cancellation and
+   Friday-P4 move to room B with a valid reason (`  ab c  `). Verify refresh/reload
+   persistence, trimmed audit reasons (`ab c`), preserved interior whitespace and
+   unchanged pattern/other targets. Do not start attendance/workload sessions or
+   use bootstrap/admin, registration, IPFS, ledger verification or the shared chain.
+7. Diagnose unexpected failures and make only focused Phase 2.11 fixes, then
+   rerun affected checks. Do not resubmit successful mutations or retry the helper
+   on its target. Stop at safety/access/dependency/schema blockers; do not patch
+   unrelated behavior. Retain the database and record actual passes/screenshots.
+   A mock or existing-machine pass is not a clean-machine rehearsal.
+
+The historically passing timetable suites, frontend production build and
+32-check smoke were not rerun during the latest scoped browser check; neither
+was a full cross-module regression rerun. Their reported passes above are
+retained, including step 72's backend reason/audit, retention and Python-to-
+frontend-source whitespace checks.
+
+Still unverified here: a clean-Windows setup/rehearsal; real-browser
+started/logged retention, inline `session_already_started`/past-occurrence
+errors, ADMIN/student flows and complete login redirects; and exhaustive
+executed-JavaScript Unicode parity (distinct from step 72's source comparison).
+These were outside this future-only browser fixture, not failures or a reversal
+of the historical test passes. Additional checks need separately scoped
+fixtures/authorization; do not extend this fixture into attendance/history
+testing.
+
 ## 0. Prerequisites and stale processes
 
 - Python 3.12 environment at `backend/venv`, with `backend/requirements.txt`
@@ -241,11 +493,19 @@ the real local read route and rolls back, without ledger verification. Pattern
 import and isolated closure checks use the live HTTP API. The script still
 uses legacy open registration and requires the development-only compatibility
 flag on the live backend until those callers are separately migrated.
-The earlier 27/27 text describes the historical Stage 1 baseline only: the
-expanded smoke and full regression suite have not been run for Phase 2.12.
-Phase 2.11 UI checking used a mock; real backend/browser integration remains
-unverified. The closure API currently requires a trimmed reason of at least
-3 characters, even though the Phase 2.11 guide calls it optional.
+The original 27/27 result is the historical Stage 1 baseline. The expanded
+smoke was subsequently reported as 32/32 passed in this conversation; it was
+not rerun during the latest browser check. The timetable suites were reported
+as 73/73 (including step 72) and 17/17 passed, and the frontend production build
+succeeded with a non-fatal chunk warning; none was rerun/rebuilt in that check.
+Phase 2.11's isolated future-only real frontend/backend check passed on the
+existing Windows environment (see the evidence/limits above); the earlier mock
+check is not its evidence. A blank closure reason persisted as "", cancel/move
+reasons persisted trimmed with interior whitespace preserved, and required
+non-whitespace validation was checked. Omitted/null closure reasons and the
+backend retention cases are covered by the historically passing step 72, not
+by this future-only browser fixture. A full regression rerun was not performed
+in the latest check; a clean-Windows rehearsal remains unverified.
 
 ## 7. Terminal C - start Flask (keep open)
 
@@ -420,14 +680,16 @@ Set-Location "$Repo\backend"
 if ($LASTEXITCODE -ne 0) { throw "Smoke test failed; read its FAIL summary before the demo." }
 ```
 
-Expect `RESULT: PASSED - 27/27 steps`: 2 setup checks, 10 attendance checks
-(M1.1-M1.10: QR lock, duplicate, numeric-code check-in by a second student,
-live socket event, xlsx export, session end), 6 audit-trail checks (M2.1-M2.6:
-IPFS evidence, proposal, HOD approval, pending list, grade-correction
-lock/unlock, ADMIN 403), 7 workload checks (M3.1-M3.7), 1 device-credential
-check (M4.1) and cleanup. The authenticated health gate checks all five contracts
-separately. Failures still print PASS/FAIL/SKIP, all collected transaction
-hashes, and exit nonzero. Output is UTF-8 safe.
+Expect `RESULT: PASSED - 32/32 steps`: the original 27 checks comprise 2 setup
+checks, 10 attendance checks (M1.1-M1.10: QR lock, duplicate, numeric-code check-in
+by a second student, live socket event, xlsx export, session end), 6 audit-trail
+checks (M2.1-M2.6: IPFS evidence, proposal, HOD approval, pending list,
+grade-correction lock/unlock, ADMIN 403), 7 workload checks (M3.1-M3.7),
+1 device-credential check (M4.1) and cleanup; 5 Stage 2 checks bring the total
+to 32. A 32/32 pass was previously reported, not rerun during the scoped browser
+check. The authenticated health gate checks all five contracts separately.
+Failures still print PASS/FAIL/SKIP, all collected transaction hashes, and exit
+nonzero. Output is UTF-8 safe.
 
 The script registers unique faculty, a second faculty for substitute coverage,
 two students and an HOD (plus its own temporary whitelist row and a throwaway
@@ -476,7 +738,9 @@ running and the smoke test green.
    substitute redeems it and scans once to conclude the class; the workload log
    credits the **primary** professor with the substitute as conductor (D1).
 
-Close on the smoke-test summary: 27/27 with the transaction hash list.
+Close on the expanded smoke-test summary: 32/32 with the transaction hash list.
+The historical 32/32 pass was not rerun during the scoped browser check; this
+demo procedure is not evidence of a completed clean-Windows rehearsal.
 
 ## Troubleshooting
 

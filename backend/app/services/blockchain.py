@@ -129,11 +129,15 @@ def lock_attendance(student_id: int, session_id: int) -> dict:
             "(possible duplicate lock or missing BACKEND_ROLE)",
         )
 
-    block = w3.eth.get_block(receipt.blockNumber)
+    try:
+        _ts = int(w3.eth.get_block(receipt.blockNumber).timestamp)
+    except Exception:
+        import time
+        _ts = int(time.time())
     return {
         # hexbytes >= 2.0 drops the 0x prefix from .hex(); keep the canonical form.
         "transaction_hash": Web3.to_hex(receipt.transactionHash),
         "block_number": receipt.blockNumber,
-        "locked_at": int(block.timestamp),
+        "locked_at": _ts,
         "signer": signer.address,
     }

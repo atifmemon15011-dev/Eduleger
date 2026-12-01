@@ -1,0 +1,3 @@
+- Each domain exposes a Flask Blueprint under `app/api/<domain>.py` and registers itself via the central `api_v1` aggregator, never mounting directly on the app.
+- Domain state lives in SQLAlchemy models under `app/models/` imported by name so `create_all` discovers them; business logic is split into sibling `app/services/<domain>.py` modules.
+- Configuration is environment-driven via `app/config.CONFIG_BY_NAME` keyed by `FLASK_CONFIG`, with secrets read from `.env`.

@@ -1,0 +1,1 @@
+Flask + Flask-SQLAlchemy models; `openpyxl` for XLSX upload; `zoneinfo.ZoneInfo` for IANA timezone handling of wall-clock period slots; PostgreSQL-specific DDL triggers registered via `sqlalchemy.event.listen` to enforce that `TimetableSlot.period_id` references a teaching period rather than the break row.

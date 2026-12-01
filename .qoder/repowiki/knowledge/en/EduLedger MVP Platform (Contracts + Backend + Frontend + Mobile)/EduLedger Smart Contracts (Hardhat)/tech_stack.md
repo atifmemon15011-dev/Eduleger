@@ -1,0 +1,1 @@
+Solidity 0.8.24 compiled with Hardhat 2.x, OpenZeppelin Contracts v5.1.0 (AccessControl), Ethers v6, Chai + hardhat-chai-matchers for tests, targeting local Hardhat node (chainId 31337).

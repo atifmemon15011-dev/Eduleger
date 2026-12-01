@@ -10,6 +10,7 @@ idempotently at app start) and term activation, which creates one blank
 TermOffering per section (D11).
 """
 
+import os
 import re
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -171,10 +172,12 @@ def start_gate(scheduled_class: ScheduledClass):
             return api_error("schedule", "invalid_configuration", str(exc), 500)
         if _utc(scheduled_class.start_time).astimezone(zone).weekday() != scheduled_class.day_of_week:
             return api_error("schedule", "invalid_schedule", "scheduled weekday does not match the dated local start", 400)
-    if _utc(utcnow()) < _utc(scheduled_class.start_time) - timedelta(minutes=grace):
-        return api_error("schedule", "too_early", f"session may start only within {grace} minutes before the scheduled start", 403)
-    if scheduled_class.end_time is not None and _utc(utcnow()) > _utc(scheduled_class.end_time):
-        return api_error("schedule", "too_late", "the scheduled class has already ended; a session can no longer be started", 403)
+    allow_anytime = os.getenv("ALLOW_ANYTIME_SESSION_START", "false").strip().lower() in ("1", "true", "yes")
+    if not allow_anytime:
+        if _utc(utcnow()) < _utc(scheduled_class.start_time) - timedelta(minutes=grace):
+            return api_error("schedule", "too_early", f"session may start only within {grace} minutes before the scheduled start", 403)
+        if scheduled_class.end_time is not None and _utc(utcnow()) > _utc(scheduled_class.end_time):
+            return api_error("schedule", "too_late", "the scheduled class has already ended; a session can no longer be started", 403)
     return None
 
 

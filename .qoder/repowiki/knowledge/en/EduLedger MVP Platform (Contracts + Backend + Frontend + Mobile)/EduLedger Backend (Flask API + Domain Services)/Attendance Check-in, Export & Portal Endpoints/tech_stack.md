@@ -1,0 +1,1 @@
+Flask blueprints with `@require_auth` role guards; face recognition via cosine-similarity embedding comparison from `services.face_embedding`; optional fingerprint auth via a simplified WebAuthn stub in `services.webauthn`; on-chain attendance anchoring through `services.blockchain`; xlsx/csv generation delegated to `services.attendance_export`.

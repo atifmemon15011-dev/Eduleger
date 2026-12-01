@@ -1,0 +1,1 @@
+React functional components with `react-router-dom` (`useNavigate`, `Link`) for navigation; Tailwind utility classes for styling; no form library — inputs are manually controlled via `useState`.

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Button from "../ui/Button.jsx";
 import Card from "../ui/Card.jsx";
 import Spinner from "../ui/Spinner.jsx";
@@ -8,11 +8,95 @@ import { api } from "../../lib/api.js";
 import { describeGradesError } from "../../lib/gradesMessages.js";
 import { ipfsGatewayUrl } from "../../lib/records.js";
 
-const INPUT_CLASS = "mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:outline-2 focus:outline-primary disabled:opacity-60";
+const INPUT_CLASS =
+  "mt-1.5 w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:outline-2 focus:outline-primary disabled:opacity-60";
 const LABEL_CLASS = "text-xs font-bold uppercase tracking-wide text-ink-muted";
 
+function SearchableCombobox({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+  placeholder,
+  disabled,
+  emptyText = "No matching items",
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = value.trim().toLowerCase();
+    if (!q) return options.slice(0, 40);
+    return options
+      .filter(
+        (opt) =>
+          opt.value.toLowerCase().includes(q) ||
+          (opt.label || "").toLowerCase().includes(q) ||
+          (opt.sub || "").toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [options, value]);
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label htmlFor={id} className={LABEL_CLASS}>
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        value={value}
+        onFocus={() => setOpen(true)}
+        onChange={(e) => {
+          onChange(e.target.value);
+          setOpen(true);
+        }}
+        disabled={disabled}
+        placeholder={placeholder}
+        autoComplete="off"
+        required
+        className={INPUT_CLASS}
+      />
+      {open && !disabled && (
+        <div className="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-line bg-surface shadow-lg">
+          {filtered.length === 0 ? (
+            <div className="px-3 py-2.5 text-xs text-ink-muted">{emptyText}</div>
+          ) : (
+            filtered.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between gap-2 border-b border-line/50 px-3 py-2 text-left text-sm hover:bg-surface-muted last:border-b-0"
+              >
+                <span className="font-semibold text-ink">{opt.label || opt.value}</span>
+                {opt.sub ? <span className="truncate text-xs text-ink-muted">{opt.sub}</span> : null}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function GradeCorrectionRequestCard() {
-  const [studentId, setStudentId] = useState("");
+  const [studentRef, setStudentRef] = useState("");
   const [courseCode, setCourseCode] = useState("");
   const [newGrade, setNewGrade] = useState("");
   const [justification, setJustification] = useState("");
@@ -21,25 +105,49 @@ export default function GradeCorrectionRequestCard() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [result, setResult] = useState(null);
+  const [studentOptions, setStudentOptions] = useState([]);
+  const [courseOptions, setCourseOptions] = useState([]);
   const busy = useRef(false);
   const mounted = useRef(false);
 
-  const normalizedStudentId = studentId.trim();
+  const normalizedStudent = studentRef.trim();
   const normalizedCourse = courseCode.trim();
-  const validStudent = /^\d+$/.test(normalizedStudentId)
-    && Number(normalizedStudentId) > 0 && Number(normalizedStudentId) <= 2147483647;
+  const validStudent = normalizedStudent.length > 0 && Array.from(normalizedStudent).length <= 64;
   const validCourse = normalizedCourse.length > 0 && Array.from(normalizedCourse).length <= 64;
-  const selectionKey = validStudent && validCourse ? `${Number(normalizedStudentId)}:${normalizedCourse}` : null;
+  const selectionKey = validStudent && validCourse ? `${normalizedStudent.toLowerCase()}:${normalizedCourse.toLowerCase()}` : null;
   const characterCount = Array.from(justification.trim()).length;
-  // Key the snapshot to BOTH fields and the refresh version. Editing a field
-  // immediately hides the old grade and disables submit, even before the effect.
-  const currentLookup = selectionKey && lookup?.key === selectionKey && lookup.version === version ? lookup : null;
+  const currentLookup =
+    selectionKey && lookup?.key === selectionKey && lookup.version === version ? lookup : null;
   const currentGrade = currentLookup?.grade;
   const loadingGrade = Boolean(selectionKey && (!currentLookup || currentLookup.loading));
 
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; };
+    (async () => {
+      try {
+        const opts = await api("/grades/options");
+        if (!mounted.current) return;
+        setStudentOptions(
+          (opts.students || []).map((s) => ({
+            value: s.rollNumber,
+            label: `${s.rollNumber} · ${s.fullName}`,
+            sub: [s.department, s.section ? `Sec ${s.section}` : null].filter(Boolean).join(" · "),
+          }))
+        );
+        setCourseOptions(
+          (opts.courses || []).map((c) => ({
+            value: c.code,
+            label: `${c.code} · ${c.title || c.code}`,
+            sub: c.department || "",
+          }))
+        );
+      } catch {
+        // Fallback to manual entry if options endpoint is unavailable
+      }
+    })();
+    return () => {
+      mounted.current = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -49,22 +157,31 @@ export default function GradeCorrectionRequestCard() {
     }
     let active = true;
     setLookup({ key: selectionKey, version, loading: true });
-    // Avoid issuing one request for every keystroke. Ignore late responses
-    // when either field changes or this card unmounts.
     const timer = setTimeout(async () => {
       try {
-        const data = await api(`/grades/${Number(normalizedStudentId)}`);
-        const grade = data.grades.find((row) => row.courseCode === normalizedCourse);
+        const data = await api(`/grades/${encodeURIComponent(normalizedStudent)}`);
+        const grade = (data.grades || []).find(
+          (row) => (row.courseCode || "").toLowerCase() === normalizedCourse.toLowerCase()
+        );
         if (active) {
-          setLookup({ key: selectionKey, version, loading: false, grade,
-            error: grade ? null : { check: "grade", code: "grade_not_found" } });
+          setLookup({
+            key: selectionKey,
+            version,
+            loading: false,
+            grade,
+            studentName: data.studentName,
+            error: grade ? null : { check: "grade", code: "grade_not_found" },
+          });
         }
       } catch (error) {
         if (active) setLookup({ key: selectionKey, version, loading: false, error });
       }
     }, 300);
-    return () => { active = false; clearTimeout(timer); };
-  }, [selectionKey, normalizedStudentId, normalizedCourse, version]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [selectionKey, normalizedStudent, normalizedCourse, version]);
 
   function refresh() {
     setVersion((value) => value + 1);
@@ -80,13 +197,21 @@ export default function GradeCorrectionRequestCard() {
     event.preventDefault();
     if (busy.current) return;
     let message;
-    if (!validStudent) message = "Enter a student ID between 1 and 2147483647.";
-    else if (!validCourse) message = "Enter a course code of no more than 64 characters.";
-    else if (!currentGrade || loadingGrade) message = "Load the current grade before requesting a correction.";
-    else if (currentGrade.locked) message = "A correction is already pending for this grade";
-    else if (!newGrade.trim() || Array.from(newGrade.trim()).length > 16) message = "Enter a new grade of 1 to 16 characters.";
-    else if (newGrade.trim() === currentGrade.gradeValue) message = "The new grade must differ from the current grade.";
-    else if (characterCount < 10) message = "Explain the correction in at least 10 characters, excluding leading and trailing spaces.";
+    if (!validStudent) message = "Select or enter a valid Student Roll Number (e.g. BSCS-2023-001).";
+    else if (!validCourse) message = "Select or enter a course code of no more than 64 characters.";
+    else if (!currentGrade || loadingGrade) message = "Load the current marks before requesting a correction.";
+    else if (currentGrade.locked) message = "A correction is already pending for these marks.";
+    else if (
+      !/^\d+(?:\.\d+)?$/.test(newGrade.trim()) ||
+      Number(newGrade.trim()) < 0 ||
+      Number(newGrade.trim()) > 100
+    ) {
+      message = "Enter valid percentage marks between 0 and 100.";
+    } else if (newGrade.trim() === String(currentGrade.gradeValue)) {
+      message = "The new marks must differ from the current marks.";
+    } else if (characterCount < 10) {
+      message = "Explain the correction in at least 10 characters, excluding leading and trailing spaces.";
+    }
     if (message) {
       setSubmitError({ message });
       return;
@@ -97,13 +222,11 @@ export default function GradeCorrectionRequestCard() {
     setSubmitError(null);
     setResult(null);
     try {
-      // The backend reads the current grade, pins the justification JSON,
-      // and locks the row. No client-supplied old grade or evidence upload.
       const data = await api("/grades/corrections", {
         method: "POST",
         body: {
-          student_id: Number(normalizedStudentId),
-          course_code: normalizedCourse,
+          student_id: normalizedStudent,
+          course_code: currentGrade.courseCode || normalizedCourse,
           new_grade: newGrade.trim(),
           justification: justification.trim(),
         },
@@ -118,87 +241,150 @@ export default function GradeCorrectionRequestCard() {
       busy.current = false;
       if (mounted.current) {
         setSubmitting(false);
-        // Re-read the grade and My requests on success or a conflict such as
-        // grade_locked/stale_value, retaining the user's draft on failure.
         refresh();
       }
     }
   }
 
-  const canSubmit = currentGrade && !currentGrade.locked && !loadingGrade
-    && newGrade.trim() && Array.from(newGrade.trim()).length <= 16
-    && newGrade.trim() !== currentGrade.gradeValue && characterCount >= 10;
+  const canSubmit =
+    currentGrade &&
+    !currentGrade.locked &&
+    !loadingGrade &&
+    newGrade.trim() &&
+    Array.from(newGrade.trim()).length <= 16 &&
+    newGrade.trim() !== String(currentGrade.gradeValue) &&
+    characterCount >= 10;
 
   return (
     <div className="flex flex-col gap-5">
-      <Card title="Grade correction request"
-        description="Request a change to an existing grade. Your justification is pinned as IPFS evidence; the grade stays locked until the HOD approves or rejects the correction.">
+      <Card
+        title="Marks correction request"
+        description="Search a student by Roll Number and select a course to propose a percentage marks correction. Justification is pinned to IPFS and locked until HOD approval."
+      >
         <form onSubmit={submit} noValidate className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
+            <SearchableCombobox
+              id="grade-student"
+              label="Student Roll Number"
+              value={studentRef}
+              onChange={(val) => edit(setStudentRef, val)}
+              options={studentOptions}
+              disabled={submitting}
+              placeholder="Search Roll No. or Name (e.g. BSCS-2023-001)"
+              emptyText="No matching student found — you can still type Roll Number directly"
+            />
+            <SearchableCombobox
+              id="grade-course"
+              label="Course code"
+              value={courseCode}
+              onChange={(val) => edit(setCourseCode, val)}
+              options={courseOptions}
+              disabled={submitting}
+              placeholder="Search Course Code or Title (e.g. CS-301)"
+              emptyText="No matching course found — you can still type Code directly"
+            />
             <div>
-              <label htmlFor="grade-student" className={LABEL_CLASS}>Student ID</label>
-              <input id="grade-student" type="text" inputMode="numeric" value={studentId}
-                onChange={(event) => edit(setStudentId, event.target.value)} disabled={submitting}
-                placeholder="Student user ID" required className={INPUT_CLASS} />
+              <label htmlFor="grade-current" className={LABEL_CLASS}>
+                Current marks (%) (read-only)
+              </label>
+              <input
+                id="grade-current"
+                value={currentGrade?.gradeValue != null ? `${currentGrade.gradeValue}%` : ""}
+                readOnly
+                aria-busy={loadingGrade}
+                placeholder={loadingGrade ? "Loading…" : "Select Roll Number & Course"}
+                className={`${INPUT_CLASS} bg-surface-muted`}
+              />
             </div>
             <div>
-              <label htmlFor="grade-course" className={LABEL_CLASS}>Course code</label>
-              <input id="grade-course" value={courseCode} onChange={(event) => edit(setCourseCode, event.target.value)}
-                disabled={submitting} placeholder="e.g. BSCS-401" required className={INPUT_CLASS} />
-            </div>
-            <div>
-              <label htmlFor="grade-current" className={LABEL_CLASS}>Current grade (read-only)</label>
-              <input id="grade-current" value={currentGrade?.gradeValue ?? ""} readOnly aria-busy={loadingGrade}
-                placeholder={loadingGrade ? "Loading…" : "Enter student ID and course code"}
-                className={`${INPUT_CLASS} bg-surface-muted`} />
-            </div>
-            <div>
-              <label htmlFor="grade-new" className={LABEL_CLASS}>New grade</label>
-              <input id="grade-new" value={newGrade} onChange={(event) => edit(setNewGrade, event.target.value)}
-                disabled={submitting} placeholder="e.g. A-" required className={INPUT_CLASS} />
+              <label htmlFor="grade-new" className={LABEL_CLASS}>
+                New marks (0–100%)
+              </label>
+              <input
+                id="grade-new"
+                value={newGrade}
+                onChange={(event) => edit(setNewGrade, event.target.value)}
+                disabled={submitting}
+                type="number"
+                min="0"
+                max="100"
+                step="any"
+                placeholder="e.g. 75"
+                required
+                className={INPUT_CLASS}
+              />
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={refresh} disabled={submitting || loadingGrade || !selectionKey}>
-              Refresh current grade
+              Refresh current marks
             </Button>
-            {loadingGrade ? <span className="flex items-center gap-2 text-sm text-ink-muted" role="status"><Spinner /> Loading current grade…</span> : null}
+            {loadingGrade ? (
+              <span className="flex items-center gap-2 text-sm text-ink-muted" role="status">
+                <Spinner /> Loading current marks…
+              </span>
+            ) : null}
           </div>
-          {(studentId.trim() && !validStudent) || (normalizedCourse && !validCourse) ? (
-            <p className="text-sm text-danger-strong" role="alert">Use a positive student ID up to 2147483647 and a course code of at most 64 characters.</p>
-          ) : null}
           {currentLookup?.error ? (
-            <StatusBanner tone="error" title="Couldn't load the current grade">{describeGradesError(currentLookup.error)}</StatusBanner>
+            <StatusBanner tone="error" title="Couldn't load the current marks">
+              {describeGradesError(currentLookup.error)}
+            </StatusBanner>
           ) : null}
           {currentGrade?.locked ? (
-            <StatusBanner tone="warning" title="Locked">A correction is already pending for this grade</StatusBanner>
+            <StatusBanner tone="warning" title="Locked">
+              A correction is already pending for these marks.
+            </StatusBanner>
           ) : null}
           <div>
-            <label htmlFor="grade-justification" className={LABEL_CLASS}>Justification</label>
-            <textarea id="grade-justification" rows={4} value={justification} required
-              onChange={(event) => edit(setJustification, event.target.value)} disabled={submitting}
-              aria-describedby="grade-justification-count" className={INPUT_CLASS}
-              placeholder="Explain why this grade should be corrected." />
-            <p id="grade-justification-count" className={`mt-1 text-xs ${characterCount >= 10 ? "text-success" : "text-ink-muted"}`}>
+            <label htmlFor="grade-justification" className={LABEL_CLASS}>
+              Justification
+            </label>
+            <textarea
+              id="grade-justification"
+              rows={4}
+              value={justification}
+              required
+              onChange={(event) => edit(setJustification, event.target.value)}
+              disabled={submitting}
+              aria-describedby="grade-justification-count"
+              className={INPUT_CLASS}
+              placeholder="Explain why these marks should be corrected."
+            />
+            <p
+              id="grade-justification-count"
+              className={`mt-1 text-xs ${characterCount >= 10 ? "text-success" : "text-ink-muted"}`}
+            >
               {characterCount} characters · minimum 10 (excluding leading and trailing spaces)
             </p>
           </div>
           {submitError ? (
-            <StatusBanner tone="error" title="Couldn't submit the grade correction">{describeGradesError(submitError)}</StatusBanner>
+            <StatusBanner tone="error" title="Couldn't submit the marks correction">
+              {describeGradesError(submitError)}
+            </StatusBanner>
           ) : null}
           {result ? (
-            <StatusBanner tone="success" title={`Grade correction #${result.correction.onchainProposalId} submitted`}>
-              Pending HOD review. The current grade is unchanged and locked.
+            <StatusBanner tone="success" title={`Marks correction #${result.correction.onchainProposalId} submitted`}>
+              Pending HOD review. The current marks remain unchanged and locked.
               <p className="mt-2 break-all font-mono text-xs">Transaction: {result.transaction_hash}</p>
-              <a href={ipfsGatewayUrl(result.correction.ipfsCid)} target="_blank" rel="noreferrer"
-                className="mt-2 inline-block font-semibold underline">View IPFS evidence ↗</a>
+              <a
+                href={ipfsGatewayUrl(result.correction.ipfsCid)}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-block font-semibold underline"
+              >
+                View IPFS evidence ↗
+              </a>
             </StatusBanner>
           ) : null}
           <div>
             <Button type="submit" loading={submitting} disabled={!canSubmit}>
-              {submitting ? "Submitting grade correction…" : "Submit grade correction"}
+              {submitting ? "Submitting marks correction…" : "Submit marks correction"}
             </Button>
-            {submitting ? <p className="mt-2 text-xs text-ink-muted" role="status">Pinning justification evidence and recording the grade correction on-chain…</p> : null}
+            {submitting ? (
+              <p className="mt-2 text-xs text-ink-muted" role="status">
+                Pinning justification evidence and recording the marks correction on-chain…
+              </p>
+            ) : null}
           </div>
         </form>
       </Card>

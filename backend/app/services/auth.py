@@ -105,12 +105,20 @@ def require_auth(roles: Iterable[str] | str | None = None) -> Callable:
             role = claims.get("role")
 
             if allowed_roles is not None and role not in allowed_roles:
-                return api_error(
-                    "auth",
-                    "insufficient_role",
-                    f"Access forbidden: role '{role}' is not authorized",
-                    status=403,
-                )
+                is_dual_hod = False
+                if "HOD" in allowed_roles and role == "FACULTY":
+                    from ..extensions import db
+                    from ..models import User
+                    u = db.session.get(User, user_id)
+                    if u is not None and u.is_active and getattr(u, "is_hod", False):
+                        is_dual_hod = True
+                if not is_dual_hod:
+                    return api_error(
+                        "auth",
+                        "insufficient_role",
+                        f"Access forbidden: role '{role}' is not authorized",
+                        status=403,
+                    )
 
             g.user_id = user_id
             g.role = role

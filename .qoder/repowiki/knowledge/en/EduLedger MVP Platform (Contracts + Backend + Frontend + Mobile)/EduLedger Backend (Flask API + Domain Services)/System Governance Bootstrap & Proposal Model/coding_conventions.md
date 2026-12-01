@@ -1,0 +1,3 @@
+- Chain failures are surfaced as typed `BlockchainError` instances whose `.code` strings drive both HTTP status mapping and human-readable messages, rather than raising raw exceptions at the API boundary.
+- Configuration values are read through `current_app.config.get(...)` with sensible defaults, keeping environment variables (`BOOTSTRAP_ADMIN_SECRET`, `GOVERNANCE_REGISTRY_ARTIFACT`, `BACKEND_SIGNER_PRIVATE_KEY`, `ADMIN_ROOT_ADDRESS`) decoupled from code paths.
+- On-chain state names are mirrored verbatim in Python — contract enum values like `Pending`/`Executed`/`Rejected` are exposed as module-level constants, and `to_dict()` emits camelCase keys matching the Solidity struct field names.

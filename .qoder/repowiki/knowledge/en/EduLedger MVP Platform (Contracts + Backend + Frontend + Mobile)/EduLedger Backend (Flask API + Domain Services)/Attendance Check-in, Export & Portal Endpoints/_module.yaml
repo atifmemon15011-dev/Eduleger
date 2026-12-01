@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: backend/attendance_domain
+title: Attendance Check-in, Export & Portal Endpoints
+scope:
+    - backend/app/api/attendance.py
+    - backend/app/api/attendance_export.py
+    - backend/app/api/attendance_portal.py
+source_files: []
+depends_on: []
+related_to: []

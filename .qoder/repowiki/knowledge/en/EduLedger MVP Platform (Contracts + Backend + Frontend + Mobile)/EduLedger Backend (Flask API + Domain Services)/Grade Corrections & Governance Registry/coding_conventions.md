@@ -1,0 +1,4 @@
+- Database mutations hold rows with `SELECT ... FOR UPDATE` (`with_for_update()`) around the full request so concurrent proposals/approves on the same student-course pair are serialized.
+- On-chain writes are performed before any local DB mutation, and every DB commit path wraps the operation in try/except `SQLAlchemyError` followed by `db.session.rollback()` and returns a structured error via `api_error(..., 502)`.
+- External service failures (IPFS, blockchain, audit trail) are surfaced as typed exceptions (`IPFSUploadError`, `BlockchainError`, `audit_trail.AuditTrailError`) that the endpoint translates into domain-specific error codes rather than raw stack traces.
+- Route handlers are decorated with `@require_auth(roles=[...])` and enforce role-based visibility (e.g. FACULTY sees own corrections, HOD/ADMIN see all, STUDENT may read only their own grades).

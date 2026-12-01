@@ -55,10 +55,31 @@ def create_app(config_name: str | None = None, *, initialise_database: bool = Tr
     with app.app_context():
         if initialise_database:
             db.create_all()
-            # Phase 2.2 canonical grid: insert missing periods only (idempotent).
-            from .services.timetable import seed_periods
+        try:
+            db.session.execute(db.text('ALTER TABLE users ADD COLUMN is_hod BOOLEAN NOT NULL DEFAULT 0'))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
 
-            seed_periods()
+        from .services.timetable import seed_periods
+        from .models.timetable import Term
+        from datetime import date
+
+        seed_periods()
+        if Term.query.filter_by(is_active=True).first() is None:
+            existing_term = Term.query.order_by(Term.id.desc()).first()
+            if existing_term is not None:
+                existing_term.is_active = True
+            else:
+                db.session.add(
+                    Term(
+                        name="Fall 2026",
+                        start_date=date(2026, 9, 1),
+                        end_date=date(2027, 2, 28),
+                        is_active=True,
+                    )
+                )
+            db.session.commit()
 
     # -- REST API -----------------------------------------------------------
     from .api import api_v1

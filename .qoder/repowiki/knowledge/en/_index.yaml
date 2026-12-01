@@ -1,0 +1,208 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: en-US
+branch: main
+nodes_managed: true
+exported_at: "2026-11-22T15:57:07Z"
+modules:
+    "":
+        dir_name: EduLedger MVP Platform (Contracts + Backend + Frontend + Mobile)
+        title: EduLedger MVP Platform (Contracts + Backend + Frontend + Mobile)
+        scope:
+            - README.md
+            - .gitignore
+            - mock_phase_2_11_ui.cjs
+            - package-lock.json
+        source_files: []
+        children:
+            - backend
+            - contracts
+            - frontend
+            - mobile
+        depends_on: []
+        related_to: []
+    backend:
+        dir_name: EduLedger Backend (Flask API + Domain Services)
+        title: EduLedger Backend (Flask API + Domain Services)
+        scope:
+            - backend/
+        source_files: []
+        children:
+            - backend/attendance_domain
+            - backend/auth_session
+            - backend/blockchain_ipfs
+            - backend/device_credential
+            - backend/governance_domain
+            - backend/grades_domain
+            - backend/legacy_mapping
+            - backend/timetable_domain
+            - backend/workload_domain
+        depends_on: []
+        related_to: []
+    backend/attendance_domain:
+        dir_name: Attendance Check-in, Export & Portal Endpoints
+        title: Attendance Check-in, Export & Portal Endpoints
+        scope:
+            - backend/app/api/attendance.py
+            - backend/app/api/attendance_export.py
+            - backend/app/api/attendance_portal.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend/auth_session:
+        dir_name: User Authentication & Registration API
+        title: User Authentication & Registration API
+        scope:
+            - backend/app/api/auth.py
+            - backend/app/models/auth.py
+            - backend/app/services/webauthn.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend/device_credential
+            - path: frontend
+    backend/blockchain_ipfs:
+        dir_name: IPFS Evidence Pinning & On-Chain Attendance Anchoring
+        title: IPFS Evidence Pinning & On-Chain Attendance Anchoring
+        scope:
+            - backend/app/api/ipfs.py
+            - backend/app/services/ipfs.py
+            - backend/app/services/blockchain.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend/device_credential:
+        dir_name: Device Credential, Face Embedding & Directory Import Services
+        title: Device Credential, Face Embedding & Directory Import Services
+        scope:
+            - backend/app/services/device_credential.py
+            - backend/app/services/face_embedding.py
+            - backend/app/services/directory.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend/auth_session
+    backend/governance_domain:
+        dir_name: System Governance Bootstrap & Proposal Model
+        title: System Governance Bootstrap & Proposal Model
+        scope:
+            - backend/app/api/governance.py
+            - backend/app/services/governance.py
+            - backend/app/models/proposal.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: frontend
+    backend/grades_domain:
+        dir_name: Grade Corrections & Governance Registry
+        title: Grade Corrections & Governance Registry
+        scope:
+            - backend/app/api/grades.py
+            - backend/app/models/grade.py
+            - backend/app/services/governance.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: contracts
+            - path: frontend
+    backend/legacy_mapping:
+        dir_name: Legacy Occurrence Mapping & Profile Metadata Pinning
+        title: Legacy Occurrence Mapping & Profile Metadata Pinning
+        scope:
+            - backend/app/models/legacy_mapping.py
+            - backend/app/services/legacy_mapping.py
+            - backend/app/services/profile_metadata.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    backend/timetable_domain:
+        dir_name: Timetable & Class Schedule API
+        title: Timetable & Class Schedule API
+        scope:
+            - backend/app/api/timetable.py
+            - backend/app/models/timetable.py
+            - backend/app/services/timetable.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: frontend
+            - path: mobile
+    backend/workload_domain:
+        dir_name: Faculty Workload Ledger Domain
+        title: Faculty Workload Ledger Domain
+        scope:
+            - backend/app/models/workload.py
+            - backend/app/services/workload.py
+            - backend/app/services/occurrences.py
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: contracts
+    contracts:
+        dir_name: EduLedger Smart Contracts (Hardhat)
+        title: EduLedger Smart Contracts (Hardhat)
+        scope:
+            - contracts/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend/grades_domain
+            - path: backend/workload_domain
+    frontend:
+        dir_name: EduLedger React Frontend
+        title: EduLedger React Frontend
+        scope:
+            - frontend/
+        source_files: []
+        children:
+            - frontend/auth_setup_pages
+            - frontend/shared_components
+        depends_on: []
+        related_to:
+            - path: backend/auth_session
+            - path: backend/governance_domain
+            - path: backend/grades_domain
+            - path: backend/timetable_domain
+    frontend/auth_setup_pages:
+        dir_name: Authentication & System Setup Pages
+        title: Authentication & System Setup Pages
+        scope:
+            - frontend/src/pages/LoginPage.jsx
+            - frontend/src/pages/RegisterPage.jsx
+            - frontend/src/pages/SetupPage.jsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    frontend/shared_components:
+        dir_name: Shared Dashboard Shell & Role-Specific Cards
+        title: Shared Dashboard Shell & Role-Specific Cards
+        scope:
+            - frontend/src/components/PageLayout.jsx
+            - frontend/src/components/TimetableOccurrenceTools.jsx
+            - frontend/src/components/ExportReportCard.jsx
+            - frontend/src/components/GradeCorrectionsCard.jsx
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    mobile:
+        dir_name: EduLedger Student Mobile App (Expo_React Native)
+        title: EduLedger Student Mobile App (Expo/React Native)
+        scope:
+            - mobile/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: backend/timetable_domain

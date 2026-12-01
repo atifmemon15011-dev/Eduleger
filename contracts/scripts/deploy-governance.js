@@ -40,6 +40,7 @@ async function main() {
 
   const registry = await hre.ethers.deployContract(CONTRACT_NAME);
   await registry.waitForDeployment();
+  await registry.deploymentTransaction().wait(2);
   const address = await registry.getAddress();
   console.log(`  ${CONTRACT_NAME}  ->  ${address}`);
 

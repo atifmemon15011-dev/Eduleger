@@ -1,0 +1,1 @@
+Hardhat project containing EduLedger's Solidity contracts, deployment scripts, and tests for the on-chain attendance, audit-trail, workload, governance, and role registry modules.

@@ -1,0 +1,1 @@
+Flask endpoints and services that bootstrap the system's on-chain governance root (one-time System Admin creation) plus the local proposal mirror model used by the multi-sig audit trail.

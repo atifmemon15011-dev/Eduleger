@@ -31,7 +31,22 @@ export default function PageLayout({ role, title, description, features = [], wi
         <Link to="/login" className="brand">
           EduLedger
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {user ? (
+            <div className="text-right text-xs leading-tight">
+              <div className="font-bold text-ink">
+                {user.fullName || user.email}
+                {user.employeeId ? (
+                  <span className="ml-1.5 rounded bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+                    {user.employeeId}
+                  </span>
+                ) : null}
+              </div>
+              {user.department ? (
+                <div className="text-ink-muted">{user.department}</div>
+              ) : null}
+            </div>
+          ) : null}
           <span className="role-badge">{role}</span>
           <Button variant="secondary" onClick={handleLogout}>Logout</Button>
         </div>
@@ -42,6 +57,9 @@ export default function PageLayout({ role, title, description, features = [], wi
           <NavLink to={getRolePath(user.role)} end className={navClass}>Dashboard</NavLink>
           <NavLink to="/timetable" className={navClass}>Timetable</NavLink>
           {/* Attendance reports are scoped to FACULTY and own-department HOD. */}
+          {user?.role === "FACULTY" && user?.isHod ? (
+            <NavLink to="/hod" className={navClass}>HOD Panel</NavLink>
+          ) : null}
           {["FACULTY", "HOD"].includes(user?.role) ? (
             <NavLink to="/attendance" className={navClass}>Attendance</NavLink>
           ) : null}

@@ -1,0 +1,1 @@
+Flask endpoints, SQLAlchemy models and shared validation for the institution-wide timetable: master data (terms, sections, courses, rooms, periods), weekly slot patterns, dated class occurrences and student/faculty week views.

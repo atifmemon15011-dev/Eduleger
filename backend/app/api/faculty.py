@@ -622,12 +622,46 @@ def list_faculty_classes():
         # Normally one final log per class; prefer the latest if duplicates exist.
         outcomes.setdefault(log.class_id, log.status)
 
+    from ..models import Course, Section, TermOffering, TimetableSlot
+
+    slot_ids = {sc.slot_id for sc in classes if getattr(sc, "slot_id", None) is not None}
+    slots_by_id = {
+        s.id: s for s in TimetableSlot.query.filter(TimetableSlot.id.in_(slot_ids)).all()
+    } if slot_ids else {}
+    offering_ids = {s.offering_id for s in slots_by_id.values() if s.offering_id is not None}
+    offerings_by_id = {
+        o.id: o for o in TermOffering.query.filter(TermOffering.id.in_(offering_ids)).all()
+    } if offering_ids else {}
+    section_ids = {o.section_id for o in offerings_by_id.values() if o.section_id is not None}
+    sections_by_id = {
+        sec.id: sec for sec in Section.query.filter(Section.id.in_(section_ids)).all()
+    } if section_ids else {}
+    course_codes = {sc.course_code for sc in classes if sc.course_code}
+    courses_by_code = {
+        c.code: c for c in Course.query.filter(Course.code.in_(course_codes)).all()
+    } if course_codes else {}
+    caller = db.session.get(User, g.user_id)
+    prof_name = caller.full_name if caller is not None else None
+
     fields = ("id", "courseCode", "room", "dayOfWeek", "startTime", "endTime")
     entries = []
     for scheduled_class in classes:
         serialized = scheduled_class.to_dict()
         entry = {field: serialized[field] for field in fields}
         entry["outcome"] = outcomes.get(scheduled_class.id)
+        course = courses_by_code.get(scheduled_class.course_code)
+        entry["courseTitle"] = course.title if course is not None else None
+        slot = slots_by_id.get(getattr(scheduled_class, "slot_id", None))
+        off = offerings_by_id.get(slot.offering_id) if slot is not None else None
+        sec = sections_by_id.get(off.section_id) if off is not None else None
+        entry["programme"] = sec.programme if sec is not None else None
+        entry["batchYear"] = sec.batch_year if sec is not None else None
+        entry["sectionLetter"] = sec.letter if sec is not None else None
+        entry["sectionLabel"] = (
+            f"{sec.programme} {sec.batch_year} · Section {sec.letter}" if sec is not None else None
+        )
+        entry["department"] = sec.department if sec is not None else (course.department if course is not None else None)
+        entry["professorName"] = prof_name
         entries.append(entry)
     return jsonify({"classes": entries, "count": len(entries)})
 

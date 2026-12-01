@@ -27,6 +27,8 @@ whole request, which serializes concurrent proposals on one grade and an
 approve racing a reject.
 """
 
+import csv
+import io
 import json
 import re
 
@@ -34,7 +36,19 @@ from flask import g, jsonify, request
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..extensions import db
-from ..models import Grade, Proposal, User
+from ..models import (
+    Course,
+    DirectoryEntry,
+    Grade,
+    Proposal,
+    ScheduledClass,
+    Section,
+    Student,
+    StudentProfile,
+    StudentSection,
+    User,
+    UserRole,
+)
 from ..models.proposal import STATUS_EXECUTED, STATUS_PENDING, STATUS_REJECTED
 from ..services import audit_trail
 from ..services.auth import require_auth
@@ -57,12 +71,51 @@ def _is_positive_int(value) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= 2147483647
 
 
+
+def _student_roll_and_name(student_id: int) -> tuple[str | None, str | None]:
+    user = db.session.get(User, student_id)
+    roll = None
+    prof = StudentProfile.query.filter_by(user_id=student_id).first()
+    if prof and prof.roll_number:
+        roll = prof.roll_number
+    if not roll:
+        de = DirectoryEntry.query.filter_by(claimed_by=student_id).first()
+        if de and de.roll_number:
+            roll = de.roll_number
+    return roll, (user.full_name if user else None)
+
+
+def _resolve_student_user(raw_ref) -> User | None:
+    if raw_ref is None:
+        return None
+    if isinstance(raw_ref, int) and not isinstance(raw_ref, bool) and raw_ref > 0:
+        return User.query.filter_by(id=raw_ref, role=UserRole.STUDENT).first()
+    ref = str(raw_ref).strip()
+    if not ref:
+        return None
+    if ref.isdigit() and int(ref) > 0:
+        u = User.query.filter_by(id=int(ref), role=UserRole.STUDENT).first()
+        if u is not None:
+            return u
+    low = ref.lower()
+    prof = StudentProfile.query.filter(db.func.lower(StudentProfile.roll_number) == low).first()
+    if prof is not None:
+        return User.query.filter_by(id=prof.user_id, role=UserRole.STUDENT).first()
+    de = DirectoryEntry.query.filter(db.func.lower(DirectoryEntry.roll_number) == low).first()
+    if de is not None and de.claimed_by:
+        return User.query.filter_by(id=de.claimed_by, role=UserRole.STUDENT).first()
+    return None
+
+
 def _correction_dict(proposal: Proposal, proposer: User | None) -> dict:
     """One grade correction as the list and action responses show it."""
+    roll_number, student_name = _student_roll_and_name(proposal.student_id)
     return {
         "id": proposal.id,
         "onchainProposalId": proposal.onchain_proposal_id,
         "studentId": proposal.student_id,
+        "rollNumber": roll_number,
+        "studentName": student_name,
         "courseCode": proposal.field[len(GRADE_FIELD_PREFIX):],
         "oldGrade": proposal.old_value,
         "newGrade": proposal.new_value,
@@ -126,8 +179,10 @@ def propose_grade_correction():
     new_grade = body.get("new_grade")
     justification = body.get("justification")
 
-    if not _is_positive_int(student_id):
-        return api_error("request", "missing_fields", "student_id (positive int) is required")
+    student_user = _resolve_student_user(student_id)
+    if student_user is None:
+        return api_error("request", "student_not_found", f"Student '{student_id}' was not found (enter a valid Roll Number e.g. BSCS-2023-001)", 404)
+    student_id = student_user.id
     if not isinstance(course_code, str) or not course_code.strip():
         return api_error("request", "missing_fields", "course_code (non-empty string) is required")
     if not isinstance(new_grade, str) or not new_grade.strip():
@@ -142,6 +197,10 @@ def propose_grade_correction():
     if len(new_grade) > MAX_GRADE_CHARS:
         return api_error(
             "request", "invalid_grade", f"new_grade must be at most {MAX_GRADE_CHARS} characters",
+        )
+    if not re.fullmatch(r"\d+(?:\.\d+)?", new_grade) or not (0 <= float(new_grade) <= 100):
+        return api_error(
+            "request", "invalid_grade", "Marks must be a number between 0 and 100",
         )
     justification = justification.strip() if isinstance(justification, str) else ""
     if len(justification) < MIN_JUSTIFICATION_CHARS:
@@ -263,7 +322,7 @@ def approve_grade_correction(proposal_id: int):
     is ignored. Proposal = signature 1, HOD = signature 2 (decision D2), so
     the approval executes the unchanged 2-of-3 contract.
     """
-    signer_role = {"HOD": "hod"}[g.role]
+    signer_role = {"HOD": "hod", "FACULTY": "hod"}[g.role]
 
     proposal = _locked_correction(proposal_id)
     if proposal is None:
@@ -438,19 +497,143 @@ def list_grade_corrections():
     return jsonify({"corrections": corrections, "count": len(corrections)})
 
 
-@api_v1.get("/grades/<int:student_id>")
+@api_v1.get("/grades/options")
+@require_auth(roles=["FACULTY", "HOD", "ADMIN"])
+def grades_lookup_options():
+    """Searchable student & course options for the grade correction form."""
+    students_out = []
+    users = User.query.filter_by(role=UserRole.STUDENT, is_active=True).order_by(User.id.asc()).all()
+    for u in users:
+        roll, _ = _student_roll_and_name(u.id)
+        if not roll:
+            continue
+        sec_row = StudentSection.query.filter_by(user_id=u.id).first()
+        sec = db.session.get(Section, sec_row.section_id) if sec_row else None
+        students_out.append({
+            "id": u.id,
+            "rollNumber": roll,
+            "fullName": u.full_name,
+            "department": u.department,
+            "programme": sec.programme if sec else None,
+            "batchYear": sec.batch_year if sec else None,
+            "section": sec.letter if sec else None,
+        })
+    students_out.sort(key=lambda s: s["rollNumber"])
+
+    courses_map = {}
+    for c in Course.query.order_by(Course.code.asc()).all():
+        courses_map[c.code] = {"code": c.code, "title": c.title, "department": c.department}
+    for g_row in db.session.query(Grade.course_code).distinct().all():
+        code = g_row[0]
+        if code and code not in courses_map:
+            courses_map[code] = {"code": code, "title": code, "department": None}
+
+    return jsonify({
+        "students": students_out,
+        "courses": sorted(courses_map.values(), key=lambda x: x["code"]),
+    })
+
+
+@api_v1.get("/grades/<student_ref>")
 @require_auth(roles=["FACULTY", "HOD", "ADMIN", "STUDENT"])
-def student_grades(student_id: int):
-    """One student's current grades; a STUDENT may read only their own."""
+def student_grades(student_ref: str):
+    """One student's current grades (by Roll Number or numeric user id)."""
+    student_user = _resolve_student_user(student_ref)
+    if student_user is None:
+        return api_error("student", "student_not_found", f"Student '{student_ref}' was not found", 404)
+    student_id = student_user.id
     if g.role == "STUDENT" and student_id != g.user_id:
         return api_error(
             "student", "not_own_grades", "students may only read their own grades", 403,
         )
+    roll, full_name = _student_roll_and_name(student_id)
     rows = Grade.query.filter_by(student_id=student_id).order_by(Grade.course_code).all()
     return jsonify(
         {
             "studentId": student_id,
+            "rollNumber": roll,
+            "studentName": full_name,
             "grades": [row.to_dict() for row in rows],
             "count": len(rows),
         }
     )
+
+
+@api_v1.post("/grades/award-list")
+@require_auth(roles=["ADMIN", "FACULTY"])
+def upload_award_list():
+    uploaded = request.files.get("file")
+    if uploaded is None or not uploaded.filename:
+        return api_error("award_list", "missing_file", "CSV file is required")
+    if not uploaded.filename.lower().endswith(".csv"):
+        return api_error("award_list", "unsupported_file_type", "Award list must be a .csv file")
+
+    raw = uploaded.stream.read(2 * 1024 * 1024)
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return api_error("award_list", "invalid_encoding", "CSV must be UTF-8 encoded")
+
+    reader = csv.DictReader(io.StringIO(text, newline=""))
+    if not reader.fieldnames:
+        return api_error("award_list", "invalid_file", "CSV header is required")
+
+    fields = {f.strip().lower(): f for f in reader.fieldnames if f}
+    id_col = fields.get("student_id") or fields.get("roll_number")
+    course_col = fields.get("course_code")
+    marks_col = fields.get("marks") or fields.get("grade")
+    if not id_col or not course_col or not marks_col:
+        return api_error(
+            "award_list",
+            "missing_columns",
+            "CSV must include student_id (or roll_number), course_code, and marks columns",
+        )
+
+    created = 0
+    skipped_locked = 0
+    errors = []
+
+    for idx, row in enumerate(reader, start=2):
+        raw_sid = (row.get(id_col) or "").strip()
+        course_code = (row.get(course_col) or "").strip()
+        raw_marks = (row.get(marks_col) or "").strip()
+        if not raw_sid and not course_code and not raw_marks:
+            continue
+
+        if not course_code or len(course_code) > MAX_COURSE_CODE_CHARS:
+            errors.append(f"Row {idx}: invalid course_code")
+            continue
+        if not re.fullmatch(r"\d+(?:\.\d+)?", raw_marks) or not (0 <= float(raw_marks) <= 100):
+            errors.append(f"Row {idx}: marks '{raw_marks}' must be between 0 and 100")
+            continue
+
+        student_user = None
+        if raw_sid.isdigit():
+            student_user = User.query.filter_by(id=int(raw_sid), role=UserRole.STUDENT).first()
+        if student_user is None:
+            prof = StudentProfile.query.filter_by(roll_number=raw_sid).first()
+            if prof is not None:
+                student_user = User.query.filter_by(id=prof.user_id, role=UserRole.STUDENT).first()
+        if student_user is None:
+            errors.append(f"Row {idx}: student '{raw_sid}' not found")
+            continue
+
+        existing = Grade.query.filter_by(student_id=student_user.id, course_code=course_code).first()
+        if existing is not None:
+            skipped_locked += 1
+            continue
+
+        db.session.add(Grade(
+            student_id=student_user.id,
+            course_code=course_code,
+            grade_value=raw_marks,
+        ))
+        created += 1
+
+    db.session.commit()
+    return jsonify({
+        "created": created,
+        "skipped_locked": skipped_locked,
+        "errors": errors,
+    }), 201
+

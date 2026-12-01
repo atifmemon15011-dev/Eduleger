@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Button from "../ui/Button.jsx";
 import Card from "../ui/Card.jsx";
 import StatusBanner from "../ui/StatusBanner.jsx";
@@ -31,8 +32,13 @@ export default function ScheduledClassCard({
   onSessionStarted,
   onWorkloadRecorded,
 }) {
+  const navigate = useNavigate();
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(null);
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   // The badge mirrors the on-chain outcome; while a session runs but
   // hasn't concluded yet, a "live" chip makes the started state obvious
@@ -65,16 +71,43 @@ export default function ScheduledClassCard({
     }
   }
 
+  async function cancelClass(event) {
+    event.preventDefault();
+    if (cancelReason.trim().length < 3) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      await api(`/faculty/occurrences/${scheduledClass.id}/cancel`, {
+        method: "POST",
+        body: { reason: cancelReason.trim() },
+      });
+      setCancelOpen(false);
+      setCancelReason("");
+      if (onWorkloadRecorded) onWorkloadRecorded();
+    } catch (error) {
+      setCancelError(error);
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   return (
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-base font-bold text-ink">
-            {scheduledClass.courseCode}
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-base font-bold text-ink">
+              {scheduledClass.courseCode}
+              {scheduledClass.courseTitle ? ` — ${scheduledClass.courseTitle}` : ""}
+            </h3>
+            {scheduledClass.sectionLabel ? (
+              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-bold text-indigo-800">
+                {scheduledClass.sectionLabel}
+              </span>
+            ) : null}
+          </div>
           <p className="mt-1 text-xs text-ink-muted">
-            Room {scheduledClass.room} · starts {formatDateTime(scheduledClass.startTime)} (Asia/Karachi) ·{" "}
-            {professorLabel(facultyId)}
+            {scheduledClass.professorName || professorLabel(facultyId)} · Room {scheduledClass.room} · starts {formatDateTime(scheduledClass.startTime)} (Asia/Karachi)
           </p>
         </div>
         <span
@@ -114,7 +147,50 @@ export default function ScheduledClassCard({
               onDeclared={onWorkloadRecorded}
             />
 
+            {!liveHere ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate("/timetable?mode=dated")}
+                >
+                  Reschedule
+                </Button>
+                <Button
+                  variant="danger"
+                  onClick={() => {
+                    setCancelOpen((v) => !v);
+                    setCancelError(null);
+                  }}
+                >
+                  Cancel Class
+                </Button>
+              </>
+            ) : null}
+
           </div>
+
+          {cancelOpen ? (
+            <form onSubmit={cancelClass} className="mt-4 rounded-lg border border-line bg-surface-muted p-3">
+              <label className="block text-xs font-bold uppercase tracking-wide text-ink-muted">
+                Cancellation reason (min 3 characters)
+              </label>
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Instructor unavailable"
+                  className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-2 focus:outline-primary"
+                />
+                <Button type="submit" variant="danger" loading={cancelling} disabled={cancelReason.trim().length < 3}>
+                  Confirm Cancel
+                </Button>
+              </div>
+              {cancelError ? (
+                <p className="mt-2 text-xs text-danger">{describeWorkloadError(cancelError)}</p>
+              ) : null}
+            </form>
+          ) : null}
 
           {startError ? (
             <div className="mt-4">

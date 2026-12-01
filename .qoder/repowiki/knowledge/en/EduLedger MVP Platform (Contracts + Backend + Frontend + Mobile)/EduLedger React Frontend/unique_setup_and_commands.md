@@ -1,0 +1,1 @@
+Standard Vite scripts: `npm run dev` for the development server, `npm run build` for production assets, `npm run preview` to serve the built output locally.

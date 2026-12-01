@@ -50,7 +50,12 @@ export default function WorkloadTab({ user, classes, onRefresh }) {
     : null;
 
   function handleSessionStarted(data, scheduledClass) {
-    const label = `${scheduledClass.courseCode} · Room ${scheduledClass.room}`;
+    const label = [
+      scheduledClass.courseCode + (scheduledClass.courseTitle ? ` — ${scheduledClass.courseTitle}` : ""),
+      scheduledClass.sectionLabel,
+      scheduledClass.professorName,
+      `Room ${scheduledClass.room}`,
+    ].filter(Boolean).join(" · ");
     setEndedNote(null);
     setLiveSession({
       classId: scheduledClass.id,

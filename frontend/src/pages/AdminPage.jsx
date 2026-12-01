@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import PageLayout from "../components/PageLayout.jsx";
 import { InstitutionExportCard } from "../components/ExportReportCard.jsx";
 import WorkloadAuditLogCard from "../components/admin/WorkloadAuditLogCard.jsx";
+import DirectoryManagementCard from "../components/admin/DirectoryManagementCard.jsx";
+import FacultyHodRoleCard from "../components/admin/FacultyHodRoleCard.jsx";
+import AwardListUploadCard from "../components/AwardListUploadCard.jsx";
 import GradeCorrectionsCard from "../components/GradeCorrectionsCard.jsx";
 import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -76,7 +79,9 @@ export default function AdminPage() {
       description="Read-only grade correction oversight and the system-wide faculty workload audit log. Grade correction decisions are reserved for the HOD."
     >
       <GovernanceStatusCard />
-      <InstitutionExportCard />
+      <FacultyHodRoleCard />
+      <DirectoryManagementCard />
+      <AwardListUploadCard />
       <GradeCorrectionsCard />
       <WorkloadAuditLogCard />
     </PageLayout>

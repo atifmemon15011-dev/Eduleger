@@ -1,0 +1,1 @@
+Domain layer for the faculty workload ledger: scheduled-class models, on-chain outcome anchoring via WorkloadLedger.sol, and future occurrence materialisation with cancellation/move/closure handling.

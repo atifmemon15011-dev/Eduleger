@@ -1,0 +1,4 @@
+- Components are written as JSX files under `src/components/<role>/` matching the user role they serve, with shared primitives isolated in `src/components/ui/`.
+- Backend interaction is centralized in `src/lib/*.js` modules rather than called directly from components or pages.
+- Domain payloads exchanged with the backend are defined as named message objects in dedicated `*Messages.js` files under `src/lib/`.
+- Role-based navigation is driven by React Router routes rendered inside `App.jsx`, with each role owning its own page component.

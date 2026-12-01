@@ -1,0 +1,188 @@
+Serving verified database: eduledger_test_p211_ui_f825c700d8284a40
+Isolation: scheduler OFF; schema init OFF; Redis OFF; RPC loopback closed port; scoped HTTP routes
+ * Serving Flask app 'app'
+ * Debug mode: off
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/auth/me 401
+HTTP GET /api/v1/auth/me 401
+HTTP GET /api/v1/governance/status 503
+HTTP POST /api/v1/auth/login 200
+HTTP OPTIONS /api/v1/auth/login 403
+HTTP POST /api/v1/auth/login 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTPHTTP  GETGET /api/v1/grades/corrections  403/api/v1/faculty/logs
+ 403
+HTTP GETHTTP GET  /api/v1/faculty/logs 403/api/v1/grades/corrections
+ 403
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP HTTPGET  GET /api/v1/grades/corrections/api/v1/faculty/logs  403403
+
+HTTP GET HTTP/api/v1/faculty/logs 403 GET
+ /api/v1/grades/corrections 403
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/timetable 401
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/timetable 200
+HTTP OPTIONS /api/v1/timetable 403
+HTTP POST /api/v1/closures 201
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/governance/status 503
+HTTP GET /api/v1/governance/status 503
+HTTP POST /api/v1/auth/login 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/faculty/colleagues 403
+HTTP GET /api/v1/grades/correctionsHTTP HTTP GET 403 GET
+/api/v1/faculty/colleagues  /api/v1/faculty/classes403 200
+
+HTTP GET /api/v1/grades/corrections 403
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/faculty/sessions 200
+HTTP GET /api/v1/faculty/sessions 200
+HTTP POST /api/v1/faculty/occurrences/2/cancel 200
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/faculty/sessions 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable 200
+HTTP POST /api/v1/faculty/occurrences/3/move 200
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/faculty/sessions 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/faculty/classes 200
+HTTP GET /api/v1/faculty/classesHTTP  200GET
+ /api/v1/faculty/sessions 200
+HTTP GET /api/v1/faculty/sessions 200
+HTTP POST /api/v1/auth/login 200
+HTTP GET /api/v1/governance/status 503
+HTTP HTTP GET /api/v1/governance/status GET /api/v1/auth/me 200
+503
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP POST /api/v1/closures 400
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/rooms 200
+HTTP GET HTTP/api/v1/timetable  200GET
+ /api/v1/rooms 200
+HTTP GET /api/v1/timetable 200
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/2/cancel 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP POST /api/v1/occurrences/3/move 403
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods 200
+HTTP GET HTTP/api/v1/timetable/offerings  GET200 
+/api/v1/rooms 200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods 200
+HTTP GET HTTP/api/v1/rooms  GET /api/v1/timetable/offerings 200200
+
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/records/audits 403
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/2/cancel 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP POST /api/v1/faculty/occurrences/3/move 400
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/rooms 200
+HTTPHTTP GET  GET /api/v1/timetable /api/v1/rooms200 200
+
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/auth/me 200
+HTTP GET /api/v1/periods 200
+HTTP GET /api/v1/timetable/offerings 200
+HTTP GET /api/v1/periods HTTP200HTTP 
+ GET GET/api/v1/rooms  200/api/v1/timetable/offerings 
+200
+HTTP GET /api/v1/rooms 200
+HTTP GET /api/v1/timetable 200
+HTTP GET /api/v1/timetable/classes 200
+HTTP GET /api/v1/timetable/classes 200

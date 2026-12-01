@@ -7,6 +7,7 @@ import Spinner from "../components/ui/Spinner.jsx";
 import StatusBanner from "../components/ui/StatusBanner.jsx";
 import { api } from "../lib/api.js";
 import { DatedTimetable, HolidayTools, timetableToday, weekMonday } from "../components/TimetableOccurrenceTools.jsx";
+import AutoTimetableGeneratorCard from "../components/AutoTimetableGeneratorCard.jsx";
 
 const TABS = [
   { view: "class", label: "By class", picker: "Class" },
@@ -209,6 +210,68 @@ function WeekGrid({ week, periods, view, colourBy }) {
 }
 
 /** Staff-only, read-only weekly pattern. View, target, term and colour choices are shareable. */
+
+function TimetablePatternUploadCard({ termId, onImported }) {
+  const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+
+  async function handleUpload(event) {
+    event.preventDefault();
+    if (!file || uploading) return;
+    setUploading(true);
+    setError(null);
+    setResult(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      if (termId) body.append("term_id", String(termId));
+      const data = await api("/hod/timetable/import", { method: "POST", body });
+      setResult(data);
+      setFile(null);
+      if (onImported) onImported();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <Card title="Upload weekly timetable (.csv)" description="Import weekly pattern slots (columns: section, course_code, faculty_employee_id, room, day, period).">
+      <form onSubmit={handleUpload} className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <input
+          type="file"
+          accept=".csv"
+          disabled={uploading}
+          onChange={(e) => {
+            setFile(e.target.files?.[0] || null);
+            setError(null);
+            setResult(null);
+          }}
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-2 focus:outline-primary"
+        />
+        <Button type="submit" loading={uploading} disabled={!file}>
+          Upload CSV
+        </Button>
+      </form>
+      {error ? (
+        <div className="mt-3">
+          <StatusBanner tone="error" title="Couldn't import timetable">{error.message}</StatusBanner>
+        </div>
+      ) : null}
+      {result ? (
+        <div className="mt-3">
+          <StatusBanner tone="success" title="Timetable imported">
+            Created: {result.rows_created ?? 0}, Updated: {result.rows_updated ?? 0}, Unchanged: {result.rows_unchanged ?? 0}.
+          </StatusBanner>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 export default function Timetable() {
   const user = useOutletContext();
   const [params, setParams] = useSearchParams();
@@ -365,10 +428,16 @@ export default function Timetable() {
           {catalog ? <p className="text-xs text-ink-muted">Term: {catalog.term.name} · {catalog.term.startDate}–{catalog.term.endDate}</p> : null}
           {!catalog && !catalogError ? <p role="status" className="flex items-center gap-2 text-sm text-ink-muted"><Spinner /> Loading timetable choices…</p> : null}
           {catalogError ? (
-            <StatusBanner tone="error" title="Couldn't load timetable choices">
-              {catalogError.message}
-              <Button variant="secondary" className="mt-2" onClick={() => setCatalogAttempt((value) => value + 1)}>Retry</Button>
-            </StatusBanner>
+            /term does not exist|activate a term/i.test(catalogError.message || "") ? (
+              <StatusBanner tone="info" title="No timetable created yet">
+                Abhi tak koi timetable nahi bana. Neeche Timetable Generator se naya timetable banayein.
+              </StatusBanner>
+            ) : (
+              <StatusBanner tone="error" title="Couldn't load timetable choices">
+                {catalogError.message}
+                <Button variant="secondary" className="mt-2" onClick={() => setCatalogAttempt((value) => value + 1)}>Retry</Button>
+              </StatusBanner>
+            )
           ) : null}
           {catalog?.notice ? <StatusBanner tone="info">{catalog.notice}</StatusBanner> : null}
           {roomRestricted ? (
@@ -435,6 +504,8 @@ export default function Timetable() {
               offerings={catalog.offerings} metadataWeeks={catalog.weeks} revision={occurrenceRevision} onChanged={refreshOccurrences} />
           : <WeekGrid week={week} periods={periods} view={view} colourBy={colourBy} />) : null}
       </Card>
+      {user.role === "HOD" ? <TimetablePatternUploadCard termId={catalog?.term?.id} onImported={() => { setGridAttempt((v) => v + 1); refreshOccurrences(); }} /> : null}
+      {["HOD", "ADMIN"].includes(user.role) || user.isHod ? <AutoTimetableGeneratorCard termId={catalog?.term?.id} offerings={catalog?.offerings || []} teachers={catalog?.teachers || []} rooms={catalog?.rooms || []} onApplied={() => { setGridAttempt((v) => v + 1); refreshOccurrences(); }} /> : null}
     </PageLayout>
   );
 }

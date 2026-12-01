@@ -1,0 +1,1 @@
+Flask + Flask-SQLAlchemy for HTTP and persistence; PyJWT (`jwt.encode`/`jwt.decode`) with HS256 and an 8-hour expiry for session tokens; Argon2id via `services.auth.hash_password`; IPFS CID pinning via `services.profile_metadata` (non-blocking, failure-tolerant).

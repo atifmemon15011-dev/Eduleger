@@ -1,6 +1,4 @@
 require("@nomicfoundation/hardhat-ethers");
-// Adds `expect(...).to.emit(...)` / `revertedWithCustomError` support to Chai
-// for the Mocha suite in test/.
 require("@nomicfoundation/hardhat-chai-matchers");
 
 /** @type import('hardhat/config').HardhatUserConfig */
@@ -16,14 +14,18 @@ module.exports = {
     },
   },
   networks: {
-    // In-process network used by `npx hardhat test` and one-off scripts.
     hardhat: {
       chainId: 31337,
     },
-    // Persistent local chain started with `npm run node` (see README).
     localhost: {
       url: "http://127.0.0.1:8545",
       chainId: 31337,
+    },
+    sepolia: {
+      url: process.env.SEPOLIA_RPC_URL || "https://1rpc.io/sepolia",
+      timeout: 120000,
+      chainId: 11155111,
+      accounts: process.env.DEPLOYER_PRIVATE_KEY ? [process.env.DEPLOYER_PRIVATE_KEY] : [],
     },
   },
 };

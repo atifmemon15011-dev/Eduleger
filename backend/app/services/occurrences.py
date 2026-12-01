@@ -240,16 +240,16 @@ def delete_closure(closure_id, actor):
 
 
 def editable(occurrence_id, actor):
-    if actor is None or not actor.is_active or actor.role not in {UserRole.FACULTY, UserRole.HOD}:
+    if actor is None or not actor.is_active or actor.role not in {UserRole.FACULTY, UserRole.HOD, UserRole.ADMIN}:
         raise OccurrenceError("forbidden", "an active FACULTY or HOD is required", 403)
     lock_writes()
     row = ScheduledClass.query.filter_by(id=occurrence_id).populate_existing().with_for_update().first()
     if row is None:
         raise OccurrenceError("occurrence_not_found", "occurrence not found", 404)
-    if actor.role == UserRole.FACULTY:
+    if actor.role == UserRole.FACULTY and not getattr(actor, 'is_hod', False):
         if row.professor_id != actor.id:
             raise OccurrenceError("out_of_department", "faculty may change only their own occurrence", 403)
-    elif not actor.department or department_of(row) != actor.department:
+    elif (actor.role == UserRole.HOD or (actor.role == UserRole.FACULTY and getattr(actor, 'is_hod', False))) and (not actor.department or department_of(row) != actor.department):
         raise OccurrenceError("out_of_department", "occurrence is outside the HOD department", 403)
     if has_session(row):
         raise OccurrenceError("session_already_started", "an attendance session already exists", 409)

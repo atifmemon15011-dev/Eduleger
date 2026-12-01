@@ -30,6 +30,7 @@ async function main() {
 
   const ledger = await hre.ethers.deployContract(CONTRACT_NAME, [deployer.address]);
   await ledger.waitForDeployment();
+  await ledger.deploymentTransaction().wait(2);
   const address = await ledger.getAddress();
   console.log(`  ${CONTRACT_NAME}  ->  ${address}`);
 

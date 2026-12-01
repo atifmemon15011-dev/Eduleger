@@ -1,0 +1,1 @@
+Flask + Flask-CORS + Flask-SQLAlchemy + Flask-SocketIO (with optional Redis message queue); Solidity contracts (AttendanceLedger, WorkloadLedger, GovernanceRegistry) accessed via web3 clients from services; Kubo/IPFS daemon with Web3.Storage fallback for evidence pinning.

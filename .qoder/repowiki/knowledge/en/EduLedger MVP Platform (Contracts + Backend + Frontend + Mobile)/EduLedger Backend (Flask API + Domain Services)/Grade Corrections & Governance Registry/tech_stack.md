@@ -1,0 +1,1 @@
+Flask REST API over SQLAlchemy; Ethereum interaction via `web3.py` against a Hardhat node (`HARDHAT_RPC_URL`); IPFS pinning for justification evidence; on-chain coordination via a 2-of-3 multisig `RecordAuditTrail` contract and a `GovernanceRegistry` contract whose ABI is loaded from the Hardhat deployment artifact.

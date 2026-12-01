@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: frontend/shared_components
+title: Shared Dashboard Shell & Role-Specific Cards
+scope:
+    - frontend/src/components/PageLayout.jsx
+    - frontend/src/components/TimetableOccurrenceTools.jsx
+    - frontend/src/components/ExportReportCard.jsx
+    - frontend/src/components/GradeCorrectionsCard.jsx
+source_files: []
+depends_on: []
+related_to: []

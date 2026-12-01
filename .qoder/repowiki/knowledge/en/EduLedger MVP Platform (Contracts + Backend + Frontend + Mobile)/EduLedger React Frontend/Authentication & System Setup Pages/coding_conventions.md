@@ -1,0 +1,6 @@
+- Form fields are rendered as controlled inputs whose value comes from local `useState` state and whose `onChange` updates that state, with `disabled={submitting}` to prevent double submission.
+- Submit handlers follow a uniform pattern: `event.preventDefault()`, early return if already submitting, clear previous errors, run client-side validation (password length ≥ 8 + confirm match), then call `api(path, { method, body })` inside try/catch/finally and set `submitting` in finally.
+- User-facing feedback is surfaced through the shared `StatusBanner` component with a `tone` prop (`error` | `warning` | `success` | `info`) rather than ad-hoc alert markup.
+- API failures are displayed via `describeAuthError(failure)` from `lib/authMessages.js` instead of rendering raw error objects.
+- Reusable UI strings (input border/background classes, label typography, link color) are hoisted to module-level constants (`INPUT_CLASS`, `LABEL_CLASS`, `LINK_CLASS`) at the top of each page file.
+- Effect hooks use an `active` flag pattern (`let active = true; ... return () => { active = false; }`) before calling `setState` to guard against stale state after unmount.

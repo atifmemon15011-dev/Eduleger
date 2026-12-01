@@ -1,0 +1,12 @@
+[2m3:47:57 am[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/governance/status[39m
+Error: connect ECONNREFUSED 127.0.0.1:5011
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[2m3:47:57 am[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/governance/status[39m
+Error: connect ECONNREFUSED 127.0.0.1:5011
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[2m3:51:33 am[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/governance/status[39m
+Error: connect ECONNREFUSED 127.0.0.1:5011
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)
+[2m3:51:33 am[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/v1/governance/status[39m
+Error: connect ECONNREFUSED 127.0.0.1:5011
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1705:16)

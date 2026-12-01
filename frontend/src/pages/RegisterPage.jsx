@@ -4,116 +4,113 @@ import Button from "../components/ui/Button.jsx";
 import Card from "../components/ui/Card.jsx";
 import StatusBanner from "../components/ui/StatusBanner.jsx";
 import { api } from "../lib/api.js";
-import { describeAuthError } from "../lib/authMessages.js";
-
-const INPUT_CLASS =
-  "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:outline-2 focus:outline-primary disabled:opacity-60";
-const LABEL_CLASS = "text-xs font-bold uppercase tracking-wide text-ink-muted";
-
-// Client-side only; the backend owns every other rule (email domain, ID
-// formats, whitelist membership), so nothing institution-specific is pinned
-// into this bundle.
 const MIN_PASSWORD_LENGTH = 8;
 
-const EMAIL_HELPER = "Use your official university email";
+const INPUT_CLASS =
+  "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink " +
+  "focus:outline-2 focus:outline-primary disabled:opacity-60";
+const LABEL_CLASS = "text-xs font-bold uppercase tracking-wide text-ink-muted";
 
-/**
- * The three self-service registration flows of requirements doc sections
- * 1.2 (HOD) and 1.3 (faculty, student). Field order and labels follow the
- * doc; the request bodies follow the backend routes.
- */
 const ROLES = {
   hod: {
-    path: "/auth/register/hod",
-    title: "HOD registration",
-    description:
-      "Register with the credentials your institution already holds. They are cross-referenced against the institutional whitelist, and a match verifies your account immediately.",
-    fields: [
-      { name: "employee_id", label: "Employee ID" },
-      { name: "department", label: "Department" },
-      { name: "full_name", label: "Full Name", autoComplete: "name" },
-      { name: "email", label: "Email", type: "email", autoComplete: "email", helper: EMAIL_HELPER },
-    ],
-    successTitle: "Account created and verified",
+    title: "HOD Account Activation",
+    description: "Enter your Employee ID and official email. We will verify your whitelist record and send a one-time OTP.",
+    idLabel: "Employee ID",
+    idPlaceholder: "FAC-CS-001",
+    successTitle: "HOD account activated",
   },
   faculty: {
-    path: "/auth/register/faculty",
-    title: "Faculty registration",
-    description:
-      "Register with your official employee ID and institutional email. Your password is hashed with Argon2id before any record is written.",
-    fields: [
-      { name: "employee_id", label: "Employee ID" },
-      { name: "full_name", label: "Full Name", autoComplete: "name" },
-      { name: "department", label: "Department" },
-      { name: "email", label: "Official Email", type: "email", autoComplete: "email", helper: EMAIL_HELPER },
-    ],
-    successTitle: "Account created",
+    title: "Faculty Account Activation",
+    description: "Enter your Employee ID and official email. We will verify your whitelist record and send a one-time OTP.",
+    idLabel: "Employee ID",
+    idPlaceholder: "FAC-CS-001",
+    successTitle: "Faculty account activated",
   },
   student: {
-    path: "/auth/register/student",
-    title: "Student registration (development client)",
-    description:
-      "Students normally register in the EduLedger mobile app — this page is the development client for demos and testing on the web.",
-    fields: [
-      { name: "full_name", label: "Full Name", autoComplete: "name" },
-      { name: "roll_number", label: "Roll Number" },
-      { name: "batch", label: "Batch" },
-      { name: "department", label: "Department" },
-      {
-        name: "email",
-        label: "Official University Email",
-        type: "email",
-        autoComplete: "email",
-        helper: EMAIL_HELPER,
-      },
-    ],
-    successTitle: "Account created",
+    title: "Student Account Activation",
+    description: "Enter your Student ID (Roll #) and university email to receive a one-time OTP and set your password.",
+    idLabel: "Student ID (Roll #)",
+    idPlaceholder: "BSCS-2023-001",
+    successTitle: "Student account activated",
   },
 };
 
 export default function RegisterPage({ role }) {
-  const config = ROLES[role];
   const navigate = useNavigate();
-  const [values, setValues] = useState({});
+  const config = ROLES[role] || ROLES.faculty;
+
+  const [step, setStep] = useState(1);
+  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
+  const [recordInfo, setRecordInfo] = useState(null);
+  const [otpMessage, setOtpMessage] = useState("");
+
+  const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState(null);
-  const [apiFailure, setApiFailure] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
   const [created, setCreated] = useState(null);
 
-  function setField(name, value) {
-    setValues((current) => ({ ...current, [name]: value }));
+  async function handleRequestOtp(e) {
+    e.preventDefault();
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const res = await api("/auth/otp/request", {
+        method: "POST",
+        body: {
+          role,
+          identifier: identifier.trim(),
+          email: email.trim().toLowerCase(),
+        },
+      });
+      setRecordInfo(res.record || null);
+      setOtpMessage(res.message || "OTP sent.");
+      setStep(2);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (submitting) return;
-    setFormError(null);
-    setApiFailure(null);
+  async function handleVerifyAndActivate(e) {
+    e.preventDefault();
+    if (busy) return;
+    setError(null);
 
+    if (otp.trim().length !== 6) {
+      setError("Please enter the 6-digit OTP.");
+      return;
+    }
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setFormError(`Your password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
     if (password !== confirm) {
-      setFormError("The two passwords don't match.");
+      setError("The two passwords don't match.");
       return;
     }
 
-    const body = { password };
-    for (const field of config.fields) {
-      body[field.name] = (values[field.name] || "").trim();
-    }
-
-    setSubmitting(true);
+    setBusy(true);
     try {
-      const data = await api(config.path, { method: "POST", body });
-      setCreated(data);
-    } catch (failure) {
-      setApiFailure(failure);
+      const res = await api("/auth/otp/verify-register", {
+        method: "POST",
+        body: {
+          role,
+          identifier: identifier.trim(),
+          email: email.trim().toLowerCase(),
+          otp: otp.trim(),
+          password,
+        },
+      });
+      setCreated(res);
+    } catch (err) {
+      setError(err.message);
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   }
 
@@ -122,7 +119,7 @@ export default function RegisterPage({ role }) {
       <main className="page page-centered">
         <Card className="w-full max-w-md">
           <StatusBanner tone="success" title={config.successTitle} detail={created.message}>
-            Sign in with your institutional email and the password you just chose.
+            Sign in with your university email and the password you just set.
           </StatusBanner>
           <Button className="mt-4 w-full" onClick={() => navigate("/login")}>
             Go to login
@@ -135,77 +132,127 @@ export default function RegisterPage({ role }) {
   return (
     <main className="page page-centered">
       <Card className="w-full max-w-md" title={config.title} description={config.description}>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" aria-busy={submitting}>
-          {config.fields.map((field) => (
-            <div key={field.name} className="flex flex-col gap-1.5">
-              <label htmlFor={`register-${field.name}`} className={LABEL_CLASS}>
-                {field.label}
-              </label>
+        {step === 1 ? (
+          <form onSubmit={handleRequestOtp} className="flex flex-col gap-4" aria-busy={busy}>
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-id" className={LABEL_CLASS}>{config.idLabel}</label>
               <input
-                id={`register-${field.name}`}
-                name={field.name}
-                type={field.type || "text"}
-                autoComplete={field.autoComplete || "off"}
+                id="reg-id"
+                type="text"
                 required
-                value={values[field.name] || ""}
-                onChange={(event) => setField(field.name, event.target.value)}
-                disabled={submitting}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder={config.idPlaceholder}
+                disabled={busy}
                 className={INPUT_CLASS}
               />
-              {field.helper ? <p className="text-xs text-ink-muted">{field.helper}</p> : null}
             </div>
-          ))}
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="register-password" className={LABEL_CLASS}>
-              Password
-            </label>
-            <input
-              id="register-password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required
-              minLength={MIN_PASSWORD_LENGTH}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              disabled={submitting}
-              className={INPUT_CLASS}
-            />
-            <p className="text-xs text-ink-muted">At least {MIN_PASSWORD_LENGTH} characters</p>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="register-confirm" className={LABEL_CLASS}>
-              Confirm password
-            </label>
-            <input
-              id="register-confirm"
-              name="confirm_password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={confirm}
-              onChange={(event) => setConfirm(event.target.value)}
-              disabled={submitting}
-              className={INPUT_CLASS}
-            />
-          </div>
-          {formError ? (
-            <StatusBanner tone="error" title="Check the form">
-              {formError}
-            </StatusBanner>
-          ) : null}
-          {apiFailure ? (
-            <StatusBanner tone="error" title="Couldn't create the account" detail={apiFailure.message}>
-              {describeAuthError(apiFailure)}
-            </StatusBanner>
-          ) : null}
-          <Button type="submit" loading={submitting} className="w-full">
-            Create account
-          </Button>
-        </form>
-        <p className="mt-4 text-sm text-ink-muted">
-          Already registered?{" "}
-          <Link to="/login" className="font-semibold text-primary hover:text-primary-strong">
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-email" className={LABEL_CLASS}>Official Email</label>
+              <input
+                id="reg-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="name@gcu.edu.pk"
+                disabled={busy}
+                className={INPUT_CLASS}
+              />
+            </div>
+            {error ? <StatusBanner tone="error" title="Verification failed">{error}</StatusBanner> : null}
+            <Button type="submit" loading={busy} className="w-full">
+              Verify & Send OTP
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyAndActivate} className="flex flex-col gap-4" aria-busy={busy}>
+            {recordInfo ? (
+              <div className="rounded-lg border border-line bg-surface-muted p-3 text-xs space-y-1">
+                <div className="font-bold text-ink">{recordInfo.full_name}</div>
+                <div className="text-ink-muted">
+                  {recordInfo.identifier} · {recordInfo.department}
+                  {recordInfo.programme ? ` · ${recordInfo.programme} ${recordInfo.batch_year} ${recordInfo.section_letter}` : ""}
+                </div>
+                <div className="text-ink-muted">{recordInfo.email}</div>
+              </div>
+            ) : null}
+
+            <StatusBanner tone="info" title="OTP Ready">{otpMessage}</StatusBanner>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-otp" className={LABEL_CLASS}>6-Digit OTP</label>
+              <input
+                id="reg-otp"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
+                placeholder="123456"
+                disabled={busy}
+                className={`${INPUT_CLASS} font-mono tracking-widest`}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-pass" className={LABEL_CLASS}>New Password</label>
+              <input
+                id="reg-pass"
+                type="password"
+                required
+                minLength={MIN_PASSWORD_LENGTH}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                disabled={busy}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="reg-confirm" className={LABEL_CLASS}>Confirm Password</label>
+              <input
+                id="reg-confirm"
+                type="password"
+                required
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                disabled={busy}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            {error ? <StatusBanner tone="error" title="Could not activate">{error}</StatusBanner> : null}
+
+            <Button type="submit" loading={busy} className="w-full">
+              Verify OTP & Activate Account
+            </Button>
+
+            <div className="flex items-center justify-between text-xs">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => { setStep(1); setError(null); setOtp(""); }}
+                className="text-ink-muted hover:text-ink hover:underline"
+              >
+                ← Change ID / Email
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleRequestOtp}
+                className="font-semibold text-primary hover:underline"
+              >
+                Resend OTP
+              </button>
+            </div>
+          </form>
+        )}
+
+        <p className="mt-5 border-t border-line pt-4 text-sm text-ink-muted">
+          Already activated?{" "}
+          <Link to="/login" className="text-primary underline-offset-4 hover:underline">
             Sign in
           </Link>
         </p>

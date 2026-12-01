@@ -1,4 +1,3 @@
-import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
 import { api, ApiError } from './api';
@@ -38,23 +37,58 @@ function secretOptions() {
   };
 }
 
-export async function getDeviceId() {
+const SESSION_STORE_KEY = 'eduledger.session.v1';
+
+async function currentUserSuffix() {
+  try {
+    const raw = await SecureStore.getItemAsync(SESSION_STORE_KEY);
+    if (!raw) return '';
+    const parsed = JSON.parse(raw);
+    const uid = parsed?.user?.id;
+    return uid ? `.u${uid}` : '';
+  } catch {
+    return '';
+  }
+}
+
+async function scopedSecretKey() {
+  const s = await currentUserSuffix();
+  return `${SECRET_KEY}${s}`;
+}
+
+async function scopedEnrolledKey() {
+  const s = await currentUserSuffix();
+  return `${ENROLLED_KEY}${s}`;
+}
+
+export async function getBaseDeviceId() {
   if (!(await SecureStore.isAvailableAsync())) {
     throw localError('unsupported_platform', messages.errors['local/unsupported_platform']);
   }
   const saved = await SecureStore.getItemAsync(DEVICE_ID_KEY);
   if (saved) return saved;
-  const created = Crypto.randomUUID();
+  const created = (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+    ? globalThis.crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+        const r = (Math.random() * 16) | 0;
+        return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+      });
   await SecureStore.setItemAsync(DEVICE_ID_KEY, created);
   return created;
+}
+
+export async function getDeviceId() {
+  const base = await getBaseDeviceId();
+  const s = await currentUserSuffix();
+  return s ? `${base}${s}` : base;
 }
 
 /** True when this phone holds the credential and the server issued it. */
 export async function isEnrolled() {
   try {
-    const marker = await SecureStore.getItemAsync(ENROLLED_KEY);
+    const marker = await SecureStore.getItemAsync(await scopedEnrolledKey());
     if (!marker) return false;
-    const deviceId = await SecureStore.getItemAsync(DEVICE_ID_KEY);
+    const deviceId = await getDeviceId();
     return Boolean(deviceId) && JSON.parse(marker)?.device_id === deviceId;
   } catch {
     return false;
@@ -75,14 +109,14 @@ async function enrollOnce() {
 
   const protectedSecret = canProtectSecret();
   try {
-    await SecureStore.setItemAsync(SECRET_KEY, result.device_secret, secretOptions());
+    await SecureStore.setItemAsync(await scopedSecretKey(), result.device_secret, secretOptions());
   } catch {
     // The server already committed the secret and will never return it again,
     // so recovering needs an administrator rebind (POST /admin/rebind-device).
     throw localError('secret_store_failed', messages.setup.secretStoreFailed);
   }
   await SecureStore.setItemAsync(
-    ENROLLED_KEY,
+    await scopedEnrolledKey(),
     JSON.stringify({ device_id: deviceId, biometric_protected: protectedSecret }),
   );
   return { deviceId, protectedSecret };
@@ -104,12 +138,16 @@ export function enrollDevice() {
 export async function readDeviceSecret() {
   let secret = null;
   try {
-    secret = await SecureStore.getItemAsync(SECRET_KEY, secretOptions());
+    secret = await SecureStore.getItemAsync(await scopedSecretKey(), secretOptions());
   } catch {
     throw localError('secret_unreadable', messages.errors['local/secret_unreadable']);
   }
   if (!secret) {
-    throw localError('not_enrolled', messages.errors['local/not_enrolled']);
+    await enrollDevice();
+    secret = await SecureStore.getItemAsync(await scopedSecretKey(), secretOptions());
+    if (!secret) {
+      throw localError('not_enrolled', messages.errors['local/not_enrolled']);
+    }
   }
   return secret;
 }

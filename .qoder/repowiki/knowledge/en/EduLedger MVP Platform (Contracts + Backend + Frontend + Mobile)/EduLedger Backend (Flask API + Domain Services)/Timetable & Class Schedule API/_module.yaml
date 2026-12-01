@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: backend/timetable_domain
+title: Timetable & Class Schedule API
+scope:
+    - backend/app/api/timetable.py
+    - backend/app/models/timetable.py
+    - backend/app/services/timetable.py
+source_files: []
+depends_on: []
+related_to:
+    - path: frontend
+    - path: mobile

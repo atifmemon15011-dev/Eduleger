@@ -1,14 +1,14 @@
 {
   "contractName": "GovernanceRegistry",
-  "network": "localhost",
-  "chainId": 31337,
-  "address": "0x3Aa5ebB10DC797CAC828524e59A333d0A371443c",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "deployedAt": "2026-11-20T00:16:41.901Z",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "address": "0x2a3B59adc854DF931865708C363802DFdBA86E25",
+  "deployer": "0x9CBB44AF86740938Dc5aBFd32d321449B61e095C",
+  "deployedAt": "2026-11-29T11:56:38.275Z",
   "roles": {
     "DEPLOYER": {
       "label": "Deployer (the only account allowed to call lockRoot once)",
-      "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+      "address": "0x9CBB44AF86740938Dc5aBFd32d321449B61e095C"
     }
   },
   "abi": [

@@ -51,7 +51,7 @@ class LegacyOccurrenceMapping(db.Model):
     __tablename__ = "legacy_occurrence_mappings"
     __table_args__ = (
         db.CheckConstraint(
-            "btrim(mapped_by) <> '' AND btrim(reason) <> ''",
+            "trim(mapped_by) <> '' AND trim(reason) <> ''",
             name="ck_legacy_occurrence_mappings_text",
         ),
         # Exactly one active decision per occurrence; history keeps the rest.

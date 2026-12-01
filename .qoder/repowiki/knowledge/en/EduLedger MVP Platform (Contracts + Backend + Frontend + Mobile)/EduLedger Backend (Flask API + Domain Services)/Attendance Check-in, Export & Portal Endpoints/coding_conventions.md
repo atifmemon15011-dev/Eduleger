@@ -1,0 +1,5 @@
+- Endpoints return structured error responses via the shared `api_error(category, code, message, status)` helper rather than raising exceptions directly.
+- Authentication and role checks are applied declaratively with `@require_auth(roles=[...])` decorators above each route handler.
+- Request bodies are parsed with `request.get_json(silent=True) or {}` and fields are extracted via `.get(...)` with explicit None/empty-string fallbacks instead of Pydantic models.
+- Each failure path returns early with an `api_error` call that names the failing check (e.g. `verification_token`, `session_nonce`, `device_match`, `onchain_lock`) so clients can identify the exact validation stage.
+- Long-running or side-effect operations (blockchain write, live-attendance mirror, socket emit) are wrapped in try/except blocks that log and degrade gracefully without aborting the HTTP response.

@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: backend/auth_session
+title: User Authentication & Registration API
+scope:
+    - backend/app/api/auth.py
+    - backend/app/models/auth.py
+    - backend/app/services/webauthn.py
+source_files: []
+depends_on: []
+related_to:
+    - path: backend/device_credential
+    - path: frontend

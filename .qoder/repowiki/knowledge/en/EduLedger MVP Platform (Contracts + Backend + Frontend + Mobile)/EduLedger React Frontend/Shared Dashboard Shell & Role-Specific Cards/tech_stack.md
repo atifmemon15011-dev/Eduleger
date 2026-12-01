@@ -1,0 +1,1 @@
+React functional components using hooks (`useState`, `useEffect`, `useMemo`, `useRef`); react-router-dom for routing and outlet context; Tailwind CSS utility classes for styling; `Intl.DateTimeFormat` with explicit `Asia/Karachi` timezone for all date/time computation instead of local time.

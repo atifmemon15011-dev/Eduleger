@@ -181,7 +181,7 @@ def approve(proposal_id: int):
     Note the URL carries the ON-CHAIN proposal id (getProposal's id), not the
     local Proposal.id primary key.
     """
-    role = {"HOD": "hod"}[g.role]
+    role = {"HOD": "hod", "FACULTY": "hod"}[g.role]
 
     # The generic route must not bypass a rejected grade correction or
     # execute one without applying its Grade row and releasing its lock.

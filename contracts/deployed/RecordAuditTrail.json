@@ -1,22 +1,22 @@
 {
   "contractName": "RecordAuditTrail",
-  "network": "localhost",
-  "chainId": 31337,
-  "address": "0x610178dA211FEF7D417bC0e6FeD39F05609AD788",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "deployedAt": "2026-11-20T00:16:32.619Z",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "address": "0x1F463a1370c204238C3AEcE02511Aa8cc19c6c6C",
+  "deployer": "0x9CBB44AF86740938Dc5aBFd32d321449B61e095C",
+  "deployedAt": "2026-11-29T11:50:40.707Z",
   "roles": {
     "INSTRUCTOR_ROLE": {
       "label": "Instructor",
-      "address": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8"
+      "address": "0x913c8A0F82A5486E8b13ef1323AF8C0fb711698D"
     },
     "HOD_ROLE": {
       "label": "HOD",
-      "address": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC"
+      "address": "0xE65661b4F536ADF75ef3a863e837E9eE68b88378"
     },
     "EXAM_CONTROLLER_ROLE": {
       "label": "Exam Controller",
-      "address": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+      "address": "0xE65661b4F536ADF75ef3a863e837E9eE68b88378"
     }
   },
   "abi": [

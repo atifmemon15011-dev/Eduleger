@@ -1,0 +1,6 @@
+- Endpoint error responses go through `api_error(category, code, message, status=...)` rather than returning raw tuples, giving a uniform `{check, code, message}` envelope.
+- Request bodies are parsed with `request.get_json(silent=True) or {}` and every field is coerced via `str(...).strip()` before validation, so missing keys never raise.
+- Registration handlers follow a fixed sequence: parse/strip → validate required fields → domain/whitelist check → uniqueness check → hash password → create User (+ profile) → commit → pin profile metadata via `_store_profile_cid`.
+- IPFS pinning is treated as best-effort: `_store_profile_cid` catches `SQLAlchemyError`, logs a warning, returns `None`, and lets the caller proceed with a null `profile_cid` for later backfill.
+- Directory-gated student registration uses `with_for_update()` row-level locking around DirectoryEntry reads and wraps the whole transaction in try/except blocks that rollback on `registration_code.RegistrationCodeError`, `IntegrityError`, and `SQLAlchemyError`.
+- Model `to_dict()` methods emit camelCase JSON keys (e.g. `fullName`, `createdAt`, `profileCid`) matching the frontend contract.

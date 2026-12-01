@@ -1,0 +1,10 @@
+schema_version: 1
+module_path: frontend/auth_setup_pages
+title: Authentication & System Setup Pages
+scope:
+    - frontend/src/pages/LoginPage.jsx
+    - frontend/src/pages/RegisterPage.jsx
+    - frontend/src/pages/SetupPage.jsx
+source_files: []
+depends_on: []
+related_to: []

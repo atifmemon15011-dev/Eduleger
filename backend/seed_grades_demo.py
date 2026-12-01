@@ -30,8 +30,8 @@ from app.models import Grade, User, UserRole  # noqa: E402
 _STUDENT_COUNT = 3
 _DEMO_GRADES = [
     # (course_code, grade_value)
-    ("BSCS-401", "B"),
-    ("BSCS-402", "C+"),
+    ("BSCS-401", "72"),
+    ("BSCS-402", "65"),
 ]
 
 

@@ -1,0 +1,1 @@
+Before running, the backend needs `contracts/deployed/GovernanceRegistry.json` produced by `npm run deploy:governance` (or `GOVERNANCE_REGISTRY_ARTIFACT`/`GOVERNANCE_CONTRACT_ADDRESS` configured); `BACKEND_SIGNER_PRIVATE_KEY` must be the same account that deployed the registry, and `ADMIN_ROOT_ADDRESS` must point to the intended root admin address.

@@ -1,0 +1,1 @@
+Flask Blueprint endpoints for student attendance check-in (face/WebAuthn identity + on-chain lock), monthly attendance export, and the read-only faculty/HOD/admin/student attendance portal.

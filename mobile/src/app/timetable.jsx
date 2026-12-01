@@ -59,9 +59,9 @@ function ClassBlock({ cell, periods, warningIds, badge, highlighted = false }) {
     ]}>
       {badge ? <Text style={styles.brand}>{badge}</Text> : null}
       <Text style={styles.label}>{periodLabel(cell)} · {range(times.start, times.end)}</Text>
-      <Text style={styles.value}>{cell.courseCode}</Text>
-      <Text style={styles.body}>{cell.courseTitle}</Text>
-      <Text style={styles.label}>{text.room(cell.roomName)}</Text>
+      <Text style={styles.value}>{cell.courseTitle || cell.courseCode}</Text>
+      {cell.facultyName ? <Text style={styles.body}>{cell.facultyName}</Text> : (cell.courseTitle && cell.courseTitle !== cell.courseCode ? <Text style={styles.body}>{cell.courseCode}</Text> : null)}
+      <Text style={styles.label}>{/^(room|lab)\b/i.test(String(cell.roomName || '').trim()) ? cell.roomName : text.room(cell.roomName)}</Text>
       <Text style={styles.brand}>{cell.isLab ? text.lab : text.lecture}</Text>
     </View>
   );

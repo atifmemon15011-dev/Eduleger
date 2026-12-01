@@ -1,0 +1,5 @@
+- Cross-platform variants are split by filename suffix (`.web.tsx` / `.web.ts`) next to their native counterpart rather than by conditional imports.
+- User-visible strings are loaded from `lib/messages` instead of being hard-coded in components, so copy is centralized.
+- Network errors are surfaced as `ApiError` instances carrying structured fields (`check`, `error`, `message`, optional `status`) so callers can branch on error semantics rather than messages.
+- Authentication state is exposed as a `useSyncExternalStore` snapshot via `useAuth()`, with mutations going through a serialised `mutateStorage` queue to prevent logout races during `/auth/me`.
+- Screens wrap content in the shared `Screen`/`Heading`/`Field`/`ActionButton` primitives from `components/student-ui.jsx` for consistent safe-area, keyboard, and styling behaviour.

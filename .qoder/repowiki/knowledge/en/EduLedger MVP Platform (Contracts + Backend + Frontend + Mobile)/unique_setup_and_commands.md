@@ -1,0 +1,1 @@
+The root README documents the canonical four-terminal workflow: start `npm run node` in `contracts/`, deploy with `npm run deploy:local` / `seed:local` / `deploy:attendance` / `deploy:audit-trail`, paste the printed env values into `backend/.env`, then `python run.py` in `backend/` and `npm run dev` in `frontend/`; optional IPFS daemon on ports 5001/8080.

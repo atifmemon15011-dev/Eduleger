@@ -1,0 +1,1 @@
+Vite + React SPA that boots the role-based dashboard shell and wires per-role pages, shared UI cards, and on-chain attendance/grade workflows to the backend via REST and Socket.IO.

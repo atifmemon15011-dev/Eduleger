@@ -1,0 +1,1 @@
+From the `contracts/` directory: `npm run seed:accounts` writes `deployed/accounts.json`; `npm run node` starts a persistent local chain at 127.0.0.1:8545; then `npm run deploy:<contract>` runs the matching script against `localhost`. The generic `deploy:local` target is aliased to `deploy.js` (RecordAuditTrail).

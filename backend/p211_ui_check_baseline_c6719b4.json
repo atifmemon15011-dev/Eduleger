@@ -1,0 +1,76 @@
+{
+  "audits": [],
+  "closures": [],
+  "occurrences": [
+    {
+      "id": 1,
+      "slot_id": 1,
+      "day_of_week": 0,
+      "room": "P211 UI Lecture A",
+      "start_time": "2026-11-23 03:40:00",
+      "end_time": "2026-11-23 04:30:00"
+    },
+    {
+      "id": 2,
+      "slot_id": 2,
+      "day_of_week": 1,
+      "room": "P211 UI Lecture A",
+      "start_time": "2026-11-24 04:30:00",
+      "end_time": "2026-11-24 05:20:00"
+    },
+    {
+      "id": 3,
+      "slot_id": 3,
+      "day_of_week": 2,
+      "room": "P211 UI Lecture A",
+      "start_time": "2026-11-25 05:20:00",
+      "end_time": "2026-11-25 06:10:00"
+    },
+    {
+      "id": 4,
+      "slot_id": 4,
+      "day_of_week": 3,
+      "room": "P211 UI Lecture B",
+      "start_time": "2026-11-26 03:40:00",
+      "end_time": "2026-11-26 04:30:00"
+    }
+  ],
+  "pattern": [
+    {
+      "id": 1,
+      "offering_id": 1,
+      "course_id": 1,
+      "faculty_id": 1,
+      "room_id": 1,
+      "day_of_week": 0,
+      "period_id": 1
+    },
+    {
+      "id": 2,
+      "offering_id": 1,
+      "course_id": 2,
+      "faculty_id": 1,
+      "room_id": 1,
+      "day_of_week": 1,
+      "period_id": 2
+    },
+    {
+      "id": 3,
+      "offering_id": 1,
+      "course_id": 3,
+      "faculty_id": 1,
+      "room_id": 1,
+      "day_of_week": 2,
+      "period_id": 3
+    },
+    {
+      "id": 4,
+      "offering_id": 1,
+      "course_id": 4,
+      "faculty_id": 1,
+      "room_id": 2,
+      "day_of_week": 3,
+      "period_id": 1
+    }
+  ]
+}

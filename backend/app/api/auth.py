@@ -18,7 +18,13 @@ and ``backfill_profile_cids.py`` fills it in later.
 import time
 
 import jwt
+import os
+import secrets
+import smtplib
+from datetime import datetime, timedelta
+from email.message import EmailMessage
 from flask import current_app, g, jsonify, request
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from ..extensions import db
@@ -592,3 +598,275 @@ def register_student_dev_code(roll_number):
     return jsonify({"code": code})
 
 
+def _ensure_otp_table():
+    db.session.execute(
+        text(
+            "CREATE TABLE IF NOT EXISTS registration_otps ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "role TEXT NOT NULL, "
+            "identifier TEXT NOT NULL, "
+            "email TEXT NOT NULL, "
+            "otp_code TEXT NOT NULL, "
+            "expires_at DATETIME NOT NULL, "
+            "last_sent_at DATETIME NOT NULL, "
+            "used INTEGER NOT NULL DEFAULT 0)"
+        )
+    )
+    db.session.commit()
+
+
+def _send_otp_email(to_email: str, full_name: str, otp_code: str) -> bool:
+    smtp_user = os.getenv("SMTP_USER", "").strip()
+    smtp_pass = os.getenv("SMTP_PASS", "").strip()
+    if not smtp_user or not smtp_pass:
+        return False
+    smtp_host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.getenv("SMTP_PORT", "587"))
+    msg = EmailMessage()
+    msg["Subject"] = "EduLedger Account Activation OTP"
+    msg["From"] = smtp_user
+    msg["To"] = to_email
+    msg.set_content(
+        f"Hello {full_name},\n\n"
+        f"Your EduLedger verification OTP is: {otp_code}\n\n"
+        "This code will expire in 10 minutes and can only be used once.\n"
+        "If you did not request this, please ignore this email.\n"
+    )
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_pass)
+        server.send_message(msg)
+    return True
+
+
+@api_v1.post("/auth/otp/request")
+def request_registration_otp():
+    """Step 1: Verify Email + Employee/Student ID against Admin records and issue a 10-min OTP."""
+    _ensure_otp_table()
+    body = request.get_json(silent=True) or {}
+    role = str(body.get("role") or "").strip().lower()
+    identifier = str(body.get("identifier") or "").strip()
+    email = str(body.get("email") or "").strip().lower()
+
+    if role not in ("hod", "faculty", "student") or not identifier or not email:
+        return api_error("otp", "missing_fields", "role, ID, and official email are required", status=400)
+
+    if User.query.filter(db.func.lower(User.email) == email).first():
+        return api_error("otp", "already_registered", "This email is already registered. Please sign in.", status=409)
+
+    record_info = None
+    if role in ("hod", "faculty"):
+        wl = InstitutionWhitelist.query.filter(
+            db.func.lower(InstitutionWhitelist.employee_id) == identifier.lower(),
+            db.func.lower(InstitutionWhitelist.email) == email,
+        ).first()
+        if not wl:
+            return api_error(
+                "otp",
+                "not_found",
+                "Employee ID and email do not match any Faculty Whitelist record.",
+                status=403,
+            )
+        record_info = {
+            "identifier": wl.employee_id,
+            "full_name": wl.name,
+            "department": wl.department,
+            "email": wl.email,
+        }
+    else:
+        de = DirectoryEntry.query.filter(
+            db.func.lower(DirectoryEntry.roll_number) == identifier.lower(),
+            db.func.lower(DirectoryEntry.university_email) == email,
+        ).first()
+        if not de:
+            return api_error(
+                "otp",
+                "not_found",
+                "Student ID and email do not match any Student Directory record.",
+                status=403,
+            )
+        if de.claimed_by:
+            return api_error("otp", "already_registered", "This student account is already activated. Please sign in.", status=409)
+        record_info = {
+            "identifier": de.roll_number,
+            "full_name": de.full_name,
+            "department": de.department,
+            "programme": de.programme,
+            "batch_year": de.batch_year,
+            "section_letter": de.section_letter,
+            "email": de.university_email,
+        }
+
+    now = datetime.utcnow()
+    recent = db.session.execute(
+        text(
+            "SELECT last_sent_at FROM registration_otps "
+            "WHERE lower(email) = :e AND used = 0 ORDER BY id DESC LIMIT 1"
+        ),
+        {"e": email},
+    ).fetchone()
+    if recent and recent[0]:
+        try:
+            last_dt = datetime.fromisoformat(str(recent[0]))
+            if (now - last_dt).total_seconds() < 60:
+                wait_sec = int(60 - (now - last_dt).total_seconds())
+                return api_error(
+                    "otp",
+                    "rate_limited",
+                    f"Please wait {max(1, wait_sec)} seconds before requesting another OTP.",
+                    status=429,
+                )
+        except ValueError:
+            pass
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    expires_at = (now + timedelta(minutes=10)).isoformat()
+    db.session.execute(
+        text(
+            "INSERT INTO registration_otps (role, identifier, email, otp_code, expires_at, last_sent_at, used) "
+            "VALUES (:r, :i, :e, :c, :exp, :sent, 0)"
+        ),
+        {
+            "r": role,
+            "i": record_info["identifier"],
+            "e": email,
+            "c": otp_code,
+            "exp": expires_at,
+            "sent": now.isoformat(),
+        },
+    )
+    db.session.commit()
+
+    email_sent = False
+    try:
+        email_sent = _send_otp_email(email, record_info["full_name"], otp_code)
+    except Exception:
+        email_sent = False
+
+    return jsonify({
+        "message": (
+            f"A 6-digit OTP has been sent to {email}."
+            if email_sent
+            else "OTP generated! (Email SMTP not configured — ask Admin to check Pending OTP in Admin Panel)."
+        ),
+        "email_sent": email_sent,
+        "expires_in_minutes": 10,
+        "record": record_info,
+    })
+
+
+@api_v1.post("/auth/otp/verify-register")
+def verify_otp_and_register():
+    """Step 2: Verify 6-digit OTP and activate User from Admin Whitelist/Directory."""
+    _ensure_otp_table()
+    body = request.get_json(silent=True) or {}
+    role = str(body.get("role") or "").strip().lower()
+    identifier = str(body.get("identifier") or "").strip()
+    email = str(body.get("email") or "").strip().lower()
+    otp = str(body.get("otp") or "").strip()
+    password = str(body.get("password") or "")
+
+    if role not in ("hod", "faculty", "student") or not identifier or not email or not otp or not password:
+        return api_error("otp", "missing_fields", "All fields including OTP and password are required", status=400)
+    if len(password) < 8:
+        return api_error("otp", "weak_password", "Password must be at least 8 characters", status=400)
+
+    row = db.session.execute(
+        text(
+            "SELECT id, otp_code, expires_at FROM registration_otps "
+            "WHERE lower(email) = :e AND lower(identifier) = :i AND role = :r AND used = 0 "
+            "ORDER BY id DESC LIMIT 1"
+        ),
+        {"e": email, "i": identifier.lower(), "r": role},
+    ).fetchone()
+    if not row:
+        return api_error("otp", "no_active_otp", "No active OTP found. Please request a new OTP.", status=400)
+
+    otp_id, expected_code, expires_raw = row
+    try:
+        if datetime.utcnow() > datetime.fromisoformat(str(expires_raw)):
+            return api_error("otp", "otp_expired", "OTP has expired. Please request a new OTP.", status=400)
+    except ValueError:
+        pass
+
+    if otp != str(expected_code):
+        return api_error("otp", "invalid_otp", "Incorrect OTP. Please check and try again.", status=400)
+
+    if User.query.filter(db.func.lower(User.email) == email).first():
+        return api_error("otp", "already_registered", "Account is already registered. Please sign in.", status=409)
+
+    if role in ("hod", "faculty"):
+        wl = InstitutionWhitelist.query.filter(
+            db.func.lower(InstitutionWhitelist.employee_id) == identifier.lower(),
+            db.func.lower(InstitutionWhitelist.email) == email,
+        ).first()
+        if not wl:
+            return api_error("otp", "not_found", "Whitelist record no longer exists.", status=403)
+        user_role = UserRole.HOD if role == "hod" else UserRole.FACULTY
+        if user_role == UserRole.HOD and wl.department:
+            dept_lower = str(wl.department).strip().lower()
+            existing_hod = User.query.filter(
+                db.func.lower(User.department) == dept_lower,
+                db.or_(User.role == UserRole.HOD, User.is_hod.is_(True)),
+            ).first()
+            if existing_hod is not None:
+                return api_error(
+                    "otp",
+                    "hod_already_exists",
+                    f"{wl.department} already has an active HOD ({existing_hod.full_name}).",
+                    status=409,
+                )
+        user = User(
+            role=user_role,
+            email=email,
+            password_hash=hash_password(password),
+            full_name=wl.name,
+            department=wl.department,
+            is_active=True,
+        )
+        db.session.add(user)
+        db.session.flush()
+        profile = None
+        if user_role == UserRole.FACULTY:
+            profile = FacultyProfile(user_id=user.id, employee_id=wl.employee_id)
+            db.session.add(profile)
+        db.session.execute(text("UPDATE registration_otps SET used = 1 WHERE id = :id"), {"id": otp_id})
+        db.session.commit()
+        profile_cid = _store_profile_cid(user, profile, profile_metadata.build_document(user, employee_id=wl.employee_id))
+        return jsonify({
+            "message": f"{user_role.value} account activated successfully",
+            "user": user.to_dict(),
+            "profile_cid": profile_cid,
+        }), 201
+    else:
+        de = DirectoryEntry.query.filter(
+            db.func.lower(DirectoryEntry.roll_number) == identifier.lower(),
+            db.func.lower(DirectoryEntry.university_email) == email,
+        ).first()
+        if not de:
+            return api_error("otp", "not_found", "Student directory record no longer exists.", status=403)
+        user = User(
+            role=UserRole.STUDENT,
+            email=email,
+            password_hash=hash_password(password),
+            full_name=de.full_name,
+            department=de.department,
+            is_active=True,
+        )
+        db.session.add(user)
+        db.session.flush()
+        sp = StudentProfile(
+            user_id=user.id,
+            roll_number=de.roll_number,
+            batch=str(de.batch_year),
+        )
+        db.session.add(sp)
+        de.claimed_by = user.id
+        db.session.execute(text("UPDATE registration_otps SET used = 1 WHERE id = :id"), {"id": otp_id})
+        db.session.commit()
+        profile_cid = _store_profile_cid(user, sp, profile_metadata.build_document(user, roll_number=de.roll_number))
+        return jsonify({
+            "message": "Student account activated successfully",
+            "user": user.to_dict(),
+            "profile_cid": profile_cid,
+        }), 201

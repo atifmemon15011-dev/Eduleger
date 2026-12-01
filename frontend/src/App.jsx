@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import SetupPage from './pages/SetupPage';
 import Timetable from './pages/Timetable.jsx';
+import PublicTimetablePage from './pages/PublicTimetablePage.jsx';
 import Attendance from './pages/Attendance.jsx';
 
 function ProtectedRoutes() {
@@ -73,7 +74,8 @@ function ProtectedRoutes() {
 
 function RoleRoute({ role, children }) {
   const user = useOutletContext();
-  const allowed = Array.isArray(role) ? role.includes(user.role) : user.role === role;
+  const allowed = (Array.isArray(role) ? role.includes(user.role) : user.role === role)
+    || (user.role === 'FACULTY' && user.isHod && (Array.isArray(role) ? role.includes('HOD') : role === 'HOD'));
   if (!allowed) return <Navigate to={getRolePath(user.role)} replace />;
   return children;
 }
@@ -88,6 +90,7 @@ function App() {
       <Route path="/register/faculty" element={<RegisterPage role="faculty" />} />
       <Route path="/register/student" element={<RegisterPage role="student" />} />
       <Route path="/setup" element={<SetupPage />} />
+      <Route path="/public-timetable" element={<PublicTimetablePage />} />
       <Route element={<ProtectedRoutes />}>
         <Route path="/student" element={<RoleRoute role="STUDENT"><StudentPage /></RoleRoute>} />
         <Route path="/instructor" element={<RoleRoute role="FACULTY"><InstructorPage /></RoleRoute>} />

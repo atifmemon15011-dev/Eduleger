@@ -1,0 +1,6 @@
+- Contracts use SPDX MIT headers and `pragma solidity ^0.8.24` consistently across all source files.
+- Role-based access control is expressed as `bytes32 public constant` identifiers created via `keccak256("ROLE_NAME")` and enforced through OpenZeppelin's `onlyRole(...)` modifier or explicit `hasRole` checks.
+- State-changing functions revert with custom named errors (e.g. `AttendanceAlreadyLocked`, `RootAlreadyLocked`, `ZeroRootAddress`) rather than plain require strings.
+- Mutating functions emit a domain-specific event immediately after state mutation (e.g. `AttendanceLocked`, `RootLocked`, `RoleRegistered`).
+- Deployment scripts follow a fixed pattern: read `deployed/accounts.json`, deploy the contract, grant roles via the contract's own API, then serialize `{contractName, network, chainId, address, deployer, deployedAt, roles, abi}` to `deployed/<Contract>.json`.
+- Each contract has a co-located Mocha/Chai test file under `test/` sharing the same base name (e.g. `AttendanceLedger.test.js` for `AttendanceLedger.sol`).

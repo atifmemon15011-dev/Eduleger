@@ -1,0 +1,6 @@
+- Route handlers are decorated with `@require_auth(roles=[...])` and delegate domain work to `services.*` functions rather than embedding business logic inline.
+- All model `to_dict()` methods serialize field names in camelCase (e.g. `startDate`, `endDate`, `isLab`, `periodOrdinal`) so the API contract stays consistent across every endpoint.
+- File uploads are validated before any DB mutation: size capped at `_MAX_BYTES` (10 MB), rows capped at `_MAX_ROWS` (5000), headers checked against `COLUMNS`, and malformed input returns an `api_error` without touching the session.
+- Database errors are caught as `SQLAlchemyError` with explicit `db.session.rollback()`, then mapped to a uniform `{error_code, message}` via `api_error`, with `IntegrityError` special-cased to HTTP 409 conflict codes.
+- HOD-scoped endpoints derive department scope from `g.role` + the authenticated `User.department` via `_master_department` / `_master_scope_error` rather than trusting a `department` field in the request body.
+- Concurrent mutations are serialized with `with_for_update()` on the relevant rows or terms (e.g. activation locks all terms in ID order, copy-from locks both source/target terms in ID order) to prevent deadlocks.

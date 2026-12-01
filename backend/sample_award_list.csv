@@ -1,0 +1,19 @@
+student_id,student_name,course_code,course_name,marks
+BSCS-2023-001,Nadia Pathan,CS-401,Blockchain & Distributed Ledgers,84
+BSCS-2023-001,Nadia Pathan,CS-405,Information Security,76
+BSCS-2023-001,Nadia Pathan,CS-409,Compiler Construction,45
+BSCS-2023-002,Farhan Laghari,CS-401,Blockchain & Distributed Ledgers,71
+BSCS-2023-002,Farhan Laghari,CS-405,Information Security,88
+BSCS-2023-002,Farhan Laghari,CS-409,Compiler Construction,64
+BSCS-2023-003,Iqra Magsi,CS-401,Blockchain & Distributed Ledgers,42
+BSCS-2023-003,Iqra Magsi,CS-405,Information Security,79
+BSCS-2023-003,Iqra Magsi,CS-409,Compiler Construction,85
+BSCS-2023-004,Danish Jamali,CS-401,Blockchain & Distributed Ledgers,91
+BSCS-2023-004,Danish Jamali,CS-405,Information Security,68
+BSCS-2023-004,Danish Jamali,CS-409,Compiler Construction,73
+BSCS-2023-005,Kiran Chandio,CS-401,Blockchain & Distributed Ledgers,58
+BSCS-2023-005,Kiran Chandio,CS-405,Information Security,47
+BSCS-2023-005,Kiran Chandio,CS-409,Compiler Construction,82
+BSCS-2023-006,Waqas Panhwar,CS-401,Blockchain & Distributed Ledgers,77
+BSCS-2023-006,Waqas Panhwar,CS-405,Information Security,89
+BSCS-2023-006,Waqas Panhwar,CS-409,Compiler Construction,61

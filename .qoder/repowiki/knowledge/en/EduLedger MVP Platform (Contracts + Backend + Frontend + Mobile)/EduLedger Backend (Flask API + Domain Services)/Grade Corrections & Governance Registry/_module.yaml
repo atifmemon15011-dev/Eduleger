@@ -1,0 +1,12 @@
+schema_version: 1
+module_path: backend/grades_domain
+title: Grade Corrections & Governance Registry
+scope:
+    - backend/app/api/grades.py
+    - backend/app/models/grade.py
+    - backend/app/services/governance.py
+source_files: []
+depends_on: []
+related_to:
+    - path: contracts
+    - path: frontend

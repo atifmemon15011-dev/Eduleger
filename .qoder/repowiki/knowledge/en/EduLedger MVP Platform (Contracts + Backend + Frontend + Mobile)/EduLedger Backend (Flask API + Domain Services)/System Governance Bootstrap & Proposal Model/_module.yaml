@@ -1,0 +1,11 @@
+schema_version: 1
+module_path: backend/governance_domain
+title: System Governance Bootstrap & Proposal Model
+scope:
+    - backend/app/api/governance.py
+    - backend/app/services/governance.py
+    - backend/app/models/proposal.py
+source_files: []
+depends_on: []
+related_to:
+    - path: frontend

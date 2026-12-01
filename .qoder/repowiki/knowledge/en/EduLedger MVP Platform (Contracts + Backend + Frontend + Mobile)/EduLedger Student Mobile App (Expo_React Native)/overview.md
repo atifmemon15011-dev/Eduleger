@@ -1,0 +1,1 @@
+Expo Router-based React Native student client for EduLedger, handling login, QR-code attendance, and timetable access against a remote backend.

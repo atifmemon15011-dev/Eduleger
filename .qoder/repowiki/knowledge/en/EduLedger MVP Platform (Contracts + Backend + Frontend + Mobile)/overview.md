@@ -1,0 +1,1 @@
+Top-level EduLedger scaffold that wires a Hardhat-deployed Solidity stack to a Flask backend, a React SPA, and an Expo mobile client around shared on-chain contracts and environment-driven configuration.

@@ -1,0 +1,1 @@
+Flask application factory that wires per-domain blueprints, SQLAlchemy models, Socket.IO live-attendance channels, and a background scheduler into a single REST+WS server.

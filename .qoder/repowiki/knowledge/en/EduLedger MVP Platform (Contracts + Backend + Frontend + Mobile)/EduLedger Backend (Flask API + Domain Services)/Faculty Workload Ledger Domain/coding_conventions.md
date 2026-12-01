@@ -1,0 +1,6 @@
+- Model classes expose a camelCase `to_dict()` method used as the JSON view, with `iso_z()` serialising datetimes — mirroring the frontend-facing shape rather than Python attribute names.
+- On-chain status strings are declared as module-level constants in `models/workload.py` and imported by callers, keeping the Solidity `WorkloadStatus` enum names in sync across layers.
+- Service functions raise custom exception subclasses (`WorkloadError`, `OccurrenceError`) carrying a machine-readable `code`/`error` field plus a human message, instead of returning error tuples.
+- Mutating occurrence operations acquire an advisory transaction lock via `lock_writes()` followed by `with_for_update()` row locks before any write, ensuring serialized concurrent access.
+- Every destructive occurrence mutation records an `OccurrenceAudit` entry (action, dates, reason, details snapshot) before committing, making cancellations/moves/closures fully auditable.
+- Blockchain reads/writes go through `_load_ledger()` which centralises RPC connection, artifact loading, address resolution, and `WorkloadError` translation, so callers never touch Web3 directly.

@@ -1,0 +1,1 @@
+React 18 + Vite 5 with `@vitejs/plugin-react`; routing via `react-router-dom` v6; styling via Tailwind CSS v4 (`@tailwindcss/vite`); real-time communication via `socket.io-client`; QR decoding via `jsqr`.

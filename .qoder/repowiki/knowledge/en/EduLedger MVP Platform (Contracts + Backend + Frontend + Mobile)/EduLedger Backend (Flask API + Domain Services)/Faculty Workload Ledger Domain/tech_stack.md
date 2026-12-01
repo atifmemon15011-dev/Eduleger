@@ -1,0 +1,1 @@
+SQLAlchemy models over PostgreSQL; Web3.py HTTP provider against a Hardhat node (`HARDHAT_RPC_URL`, `CHAIN_ID`) reading ABI/address from `contracts/deployed/WorkloadLedger.json`; backend signs via `BACKEND_SIGNER_PRIVATE_KEY` with the `BACKEND_ROLE` contract role.

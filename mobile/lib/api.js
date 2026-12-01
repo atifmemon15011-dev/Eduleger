@@ -31,7 +31,7 @@ export async function api(path, { method = 'GET', body, auth = true, headers = {
 
   const requestToken = auth ? getToken() : null;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), 60000);
   let response;
   let payload;
   try {

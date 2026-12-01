@@ -4,49 +4,27 @@ import { Text, View } from 'react-native';
 
 import { useAuth } from '../../lib/auth';
 import { enrollDevice, isEnrolled } from '../../lib/device';
-import { describeApiError, messages } from '../../lib/messages';
+import { messages } from '../../lib/messages';
 import { ActionButton, Heading, InlineError, Screen, styles } from '@/components/student-ui';
-
-const BLOCKED_CODES = new Set(['secret_already_enrolled', 'device_already_bound']);
-
-// Failures from lib/api.js carry the backend's structured code (check, error).
-function errorCode(failure: unknown) {
-  return typeof failure === 'object' && failure !== null && 'error' in failure
-    ? String(failure.error ?? '')
-    : '';
-}
 
 export default function Home() {
   const { user, profile, logout } = useAuth();
   const [error, setError] = useState('');
-  const [setup, setSetup] = useState({ state: 'checking', error: '' });
-
-  async function runSetup() {
-    setSetup({ state: 'busy', error: '' });
-    try {
-      await enrollDevice();
-      setSetup({ state: 'ready', error: '' });
-    } catch (failure) {
-      setSetup({
-        state: 'failed',
-        error: BLOCKED_CODES.has(errorCode(failure)) ? messages.setup.blocked : describeApiError(failure),
-      });
-    }
-  }
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const enrolled = await isEnrolled();
-      if (!active) return;
-      if (enrolled) {
-        setSetup({ state: 'ready', error: '' });
-      } else {
-        await runSetup();
+      try {
+        const enrolled = await isEnrolled();
+        if (active && !enrolled) {
+          await enrollDevice();
+        }
+      } catch {
+        /* silently handled during verification */
       }
     })();
     return () => { active = false; };
-  }, []);
+  }, [user?.id]);
 
   async function signOut() {
     try {
@@ -55,8 +33,6 @@ export default function Home() {
       setError(failure instanceof Error ? failure.message : messages.home.logoutFailed);
     }
   }
-
-  const ready = setup.state === 'ready';
 
   return (
     <Screen>
@@ -68,29 +44,13 @@ export default function Home() {
         <Text style={styles.value}>{profile?.rollNumber ?? messages.home.notAvailable}</Text>
       </View>
 
-      {ready ? (
-        <Text style={styles.body}>{messages.setup.ready}</Text>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.label}>{messages.setup.title}</Text>
-          <Text style={styles.body}>{messages.setup.body}</Text>
-          {setup.state === 'checking' || setup.state === 'busy' ? (
-            <Text style={styles.body}>{messages.setup.busy}</Text>
-          ) : null}
-          <InlineError message={setup.error} />
-          {setup.state === 'failed' ? (
-            <ActionButton title={messages.setup.retry} onPress={runSetup} />
-          ) : null}
-        </View>
-      )}
-
       <ActionButton title={messages.home.timetable} secondary onPress={() => router.push('/timetable')} />
+      <ActionButton title="My Attendance" secondary onPress={() => router.push('/my-attendance')} />
       <ActionButton
         title={messages.home.markAttendance}
-        disabled={!ready}
         onPress={() => router.push('/attendance')}
       />
-      <Text style={styles.body}>{messages.home.markAttendanceHint}</Text>
+      <Text style={styles.body}>Verify with Face or Fingerprint, then scan your class QR code.</Text>
       <InlineError message={error} />
       <ActionButton title={messages.home.logout} secondary onPress={signOut} />
     </Screen>

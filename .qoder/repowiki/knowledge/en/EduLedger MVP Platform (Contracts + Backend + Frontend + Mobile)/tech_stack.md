@@ -1,0 +1,1 @@
+Hardhat + OpenZeppelin Solidity contracts are the single source of truth consumed by both the Flask backend (web3.py) and the frontend/mobile clients via deployed ABI/address artifacts; Node.js 18+ and Python 3.11+ are the two required runtimes at this level.

@@ -1,0 +1,1 @@
+Flask Blueprint endpoints for institutional user registration (HOD, faculty, directory-gated student), password-based login issuing HS256 JWTs, and a stub WebAuthn assertion verifier.

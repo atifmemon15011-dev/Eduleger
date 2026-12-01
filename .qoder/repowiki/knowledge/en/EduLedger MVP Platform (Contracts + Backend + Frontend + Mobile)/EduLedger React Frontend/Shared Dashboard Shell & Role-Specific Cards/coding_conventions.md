@@ -1,0 +1,6 @@
+- Async mutations wrap the call in a `busy` flag plus a `mounted` ref guard so state updates after unmount are skipped, and errors are caught into a component-level error state rather than propagating.
+- User-facing text uses Tailwind utility classes defined as constants at the top of the file (e.g. `INPUT`, `LABEL`, `STATUS_STYLES`) rather than inline style objects.
+- All dates and times are computed in the `Asia/Karachi` timezone via `Intl.DateTimeFormat` / `setUTCDate` + UTC ISO strings, never relying on the browser's local zone.
+- API responses are validated before use (e.g. checking expected fields like `removed`/`kept_started` counts or `response.occurrence.id === row.id`) and a mismatch throws a descriptive error instructing the user to refresh.
+- Components compose the shared `Card` + `Button` + `StatusBanner` + `Spinner` primitives from `./ui/*` and centralize error display through `StatusBanner` with semantic `tone` values (`error`/`warning`/`success`/`info`).
+- Role-based gating is done by comparing `user.role` against allowed values (`HOD`, `ADMIN`, `FACULTY`) and short-circuiting rendering when the current user lacks permission.

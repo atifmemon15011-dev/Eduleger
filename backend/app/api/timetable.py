@@ -208,7 +208,8 @@ def _master_department():
     if g.role == "ADMIN":
         return None, None
     user = db.session.get(User, g.user_id)
-    if user is None or not user.is_active or user.role != UserRole.HOD or not user.department:
+    is_allowed_hod = user is not None and user.is_active and (user.role == UserRole.HOD or (user.role == UserRole.FACULTY and getattr(user, 'is_hod', False)))
+    if not is_allowed_hod or not user.department:
         return None, api_error("timetable", "out_of_department", "HOD has no valid department scope", 403)
     return user.department, None
 
@@ -476,8 +477,8 @@ def timetable_directory_import():
 def timetable_directory_list():
     try:
         page = int(request.args.get("page", "1"))
-        per_page = int(request.args.get("per_page", "50"))
-        if page < 1 or page > 2147483647 or not 1 <= per_page <= 100:
+        per_page = int(request.args.get("per_page", "500"))
+        if page < 1 or page > 2147483647 or not 1 <= per_page <= 2000:
             raise ValueError
     except ValueError:
         return api_error("directory", "invalid_fields", "page must be positive; per_page must be 1-100", 400)
@@ -492,7 +493,16 @@ def timetable_directory_list():
         ))
     total = query.count()
     rows = query.order_by(DirectoryEntry.roll_number, DirectoryEntry.id).offset((page - 1) * per_page).limit(per_page).all()
-    return jsonify({"entries": [row.to_dict() for row in rows], "total": total,
+    user_by_email = {str(em or "").strip().lower(): uid for uid, em in db.session.query(User.id, User.email).all()}
+    entries = []
+    for row in rows:
+        d = row.to_dict()
+        if not d.get("claimedBy"):
+            matched_uid = user_by_email.get(str(row.university_email or "").strip().lower())
+            if matched_uid:
+                d["claimedBy"] = matched_uid
+        entries.append(d)
+    return jsonify({"entries": entries, "total": total,
                     "page": page, "per_page": per_page})
 
 
@@ -634,7 +644,7 @@ def timetable_remove_closure(closure_id):
 
 
 @api_v1.post("/faculty/occurrences/<int:occurrence_id>/cancel")
-@require_auth(roles=["FACULTY", "HOD"])
+@require_auth(roles=["FACULTY", "HOD", "ADMIN"])
 def timetable_cancel_occurrence(occurrence_id):
     try:
         row = occurrences.cancel(occurrence_id, db.session.get(User, g.user_id), _master_body().get("reason"))
@@ -645,7 +655,7 @@ def timetable_cancel_occurrence(occurrence_id):
 
 
 @api_v1.post("/faculty/occurrences/<int:occurrence_id>/move")
-@require_auth(roles=["FACULTY", "HOD"])
+@require_auth(roles=["FACULTY", "HOD", "ADMIN"])
 def timetable_move_occurrence(occurrence_id):
     try:
         body = _master_body()
@@ -768,6 +778,66 @@ def student_timetable_week():
             return api_error("timetable", "out_of_scope", "this account may not read a student timetable", 403)
         membership = db.session.get(StudentSection, g.user_id)
         term = Term.query.filter_by(is_active=True).first()
+        actor = db.session.get(User, g.user_id)
+        de = DirectoryEntry.query.filter_by(claimed_by=g.user_id).first()
+        if de is None and actor is not None:
+            de = DirectoryEntry.query.filter(db.func.lower(DirectoryEntry.university_email) == actor.email.lower()).first()
+        if membership is not None and de is not None:
+            cur_sec = db.session.get(Section, membership.section_id)
+            if cur_sec is not None and cur_sec.letter.upper() != str(de.section_letter or "A").strip().upper() and term is not None:
+                better = (
+                    db.session.query(Section)
+                    .join(TermOffering, TermOffering.section_id == Section.id)
+                    .filter(
+                        TermOffering.term_id == term.id,
+                        db.func.lower(Section.department) == str(de.department or "").strip().lower(),
+                        db.func.upper(Section.letter) == str(de.section_letter or "A").strip().upper(),
+                    )
+                    .first()
+                )
+                if better is not None:
+                    membership.section_id = better.id
+                    db.session.commit()
+        if membership is None:
+            if de is not None:
+                sec = Section.query.filter_by(programme=de.programme, batch_year=de.batch_year, letter=de.section_letter).first()
+                if sec is None or (term is not None and TermOffering.query.filter_by(term_id=term.id, section_id=sec.id).first() is None):
+                    # Try matching an active offering in the same department & section letter (e.g. "BS CS 2023 (2nd Sem A)")
+                    if term is not None:
+                        cand = (
+                            db.session.query(Section)
+                            .join(TermOffering, TermOffering.section_id == Section.id)
+                            .filter(
+                                TermOffering.term_id == term.id,
+                                db.func.lower(Section.department) == str(de.department or "").strip().lower(),
+                                db.func.upper(Section.letter) == str(de.section_letter or "A").strip().upper(),
+                            )
+                            .first()
+                        )
+                        if cand is None:
+                            cand = (
+                                db.session.query(Section)
+                                .join(TermOffering, TermOffering.section_id == Section.id)
+                                .filter(
+                                    TermOffering.term_id == term.id,
+                                    db.func.lower(Section.department) == str(de.department or "").strip().lower(),
+                                )
+                                .first()
+                            )
+                        if cand is not None:
+                            sec = cand
+                if sec is None:
+                    sec = Section(
+                        programme=de.programme,
+                        batch_year=de.batch_year,
+                        letter=de.section_letter,
+                        department=de.department,
+                    )
+                    db.session.add(sec)
+                    db.session.flush()
+                membership = StudentSection(user_id=g.user_id, section_id=sec.id)
+                db.session.add(membership)
+                db.session.commit()
         offering = TermOffering.query.filter_by(term_id=term.id, section_id=membership.section_id).first() if (
             membership is not None and term is not None) else None
         slots = TimetableSlot.query.filter_by(offering_id=offering.id).all() if offering else []
@@ -812,3 +882,482 @@ def timetable_offering_picker():
         return jsonify({"term": term.to_dict(), "offerings": offerings, "count": len(offerings)})
     except (pattern.PatternError, SQLAlchemyError) as exc:
         return _pattern_failure(exc)
+
+
+@api_v1.get("/timetable/generator-meta")
+@require_auth(roles=["HOD", "ADMIN"])
+def timetable_generator_meta():
+    from ..models import Term, User, UserRole
+    actor = db.session.get(User, g.user_id)
+    term = Term.query.filter_by(is_active=True).first()
+    faculty = User.query.filter_by(role=UserRole.FACULTY, is_active=True).order_by(User.full_name).all()
+    depts = sorted({
+        *(u.department for u in faculty if u.department),
+        "Computer Science",
+        "Artificial Intelligence",
+        "Software Engineering",
+        "Electrical Engineering",
+    })
+    return jsonify({
+        "term_id": term.id if term else None,
+        "term_name": term.name if term else "Demo Term",
+        "user_department": actor.department if actor and actor.department else "Computer Science",
+        "can_choose_department": g.role == "ADMIN",
+        "role": g.role,
+        "departments": depts,
+        "faculty": [
+            {
+                "id": f.id,
+                "fullName": f.full_name,
+                "full_name": f.full_name,
+                "email": f.email,
+                "department": f.department or "General",
+            }
+            for f in faculty
+        ],
+    })
+
+
+@api_v1.post("/timetable/auto-generate")
+@require_auth(roles=["HOD", "ADMIN"])
+def auto_generate_timetable():
+    from ..models import Period, Room, Term, TermOffering, TimetableSlot, User
+
+    body = _master_body()
+    term_id = body.get("term_id")
+    department = str(body.get("department") or "Computer Science").strip()
+    room_names = [str(r).strip() for r in (body.get("room_names") or []) if str(r).strip()]
+    lab_names = [str(l).strip() for l in (body.get("lab_names") or []) if str(l).strip()]
+    items = body.get("items") or []
+
+    if not items or (not room_names and not lab_names):
+        return api_error("auto_timetable", "missing_fields", "Rooms/Labs and at least one Teacher + Subject are required")
+
+    term = db.session.get(Term, int(term_id)) if term_id else Term.query.filter_by(is_active=True).first()
+    if not term:
+        return api_error("auto_timetable", "term_not_found", "No active term found", 404)
+
+    periods = Period.query.filter(Period.is_break == False, Period.ordinal != None).order_by(Period.ordinal).all()
+    if not periods:
+        return api_error("auto_timetable", "missing_periods", "Teaching periods not seeded", 400)
+
+    replace_existing = bool(body.get("replace_existing", False))
+    # GLOBAL cross-department clash sets from existing slots in this term
+    existing_q = (
+        db.session.query(TimetableSlot, Period, Room, Section)
+        .join(Period, TimetableSlot.period_id == Period.id)
+        .join(Room, TimetableSlot.room_id == Room.id)
+        .join(TermOffering, TimetableSlot.offering_id == TermOffering.id)
+        .join(Section, TermOffering.section_id == Section.id)
+        .filter(TermOffering.term_id == term.id)
+    )
+    existing_rows = existing_q.all()
+    if replace_existing:
+        if department.lower() in ("all", "all departments"):
+            existing_slots = []
+        else:
+            dept_set = {d.strip().lower() for d in department.split(",") if d.strip()}
+            existing_slots = [
+                (s, p, r) for s, p, r, sec in existing_rows
+                if str(sec.department or "").strip().lower() not in dept_set
+            ]
+    else:
+        existing_slots = [(s, p, r) for s, p, r, _ in existing_rows]
+    base_busy_teacher = {(s.faculty_id, s.day_of_week, p.ordinal) for s, p, _ in existing_slots}
+    base_busy_room = {(r.name.strip().lower(), s.day_of_week, p.ordinal) for s, p, r in existing_slots}
+
+    tasks = []
+    for item in items:
+        subj = str(item.get("subject") or "").strip()
+        cls_name = str(item.get("class_name") or "").strip()
+        fid = item.get("faculty_id")
+        if not subj or not cls_name or not fid:
+            continue
+        fac = db.session.get(User, int(fid))
+        t_name = fac.full_name if fac else f"Faculty #{fid}"
+
+        # Support either simple `has_lab` mode or explicit `type`/`lectures`
+        if "has_lab" in item:
+            lec_count = max(1, min(6, int(item.get("lectures") or 3)))
+            for _ in range(lec_count):
+                tasks.append({
+                    "subject": subj,
+                    "class_name": cls_name,
+                    "faculty_id": int(fid),
+                    "teacher_name": t_name,
+                    "is_lab": False,
+                })
+            if item.get("has_lab"):
+                for _ in range(2):
+                    tasks.append({
+                        "subject": f"{subj} (Lab)",
+                        "class_name": cls_name,
+                        "faculty_id": int(fid),
+                        "teacher_name": t_name,
+                        "is_lab": True,
+                    })
+        else:
+            is_lab = str(item.get("type") or "LECTURE").upper() == "LAB"
+            count = max(1, min(12, int(item.get("lectures") or 3)))
+            for _ in range(count):
+                tasks.append({
+                    "subject": subj,
+                    "class_name": cls_name,
+                    "faculty_id": int(fid),
+                    "teacher_name": t_name,
+                    "is_lab": is_lab,
+                })
+
+    if not tasks:
+        return api_error("auto_timetable", "missing_tasks", "Add at least one Teacher + Subject row")
+
+    day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"]
+
+    def build_variant(variant_id, title, desc, day_order, period_order_lec, period_order_lab, rotate_rooms=0):
+        busy_teacher = set(base_busy_teacher)
+        busy_room = set(base_busy_room)
+        busy_class = set()
+        generated = []
+        clashes = []
+
+        # Order tasks: for lab-grouped, lectures first then labs
+        ordered_tasks = sorted(tasks, key=lambda x: (1 if x["is_lab"] else 0, x["class_name"], x["subject"]))
+
+        for idx, t in enumerate(ordered_tasks):
+            pool = lab_names if (t["is_lab"] and lab_names) else (room_names or lab_names)
+            if rotate_rooms and len(pool) > 1:
+                shift = (idx + rotate_rooms) % len(pool)
+                pool = pool[shift:] + pool[:shift]
+
+            p_list = period_order_lab if t["is_lab"] else period_order_lec
+            placed = False
+            # Spread same subject on different days when possible
+            used_days_for_subj = {
+                g["day_of_week"]
+                for g in generated
+                if g["class_name"] == t["class_name"] and g["subject"] == t["subject"]
+            }
+            preferred_days = [d for d in day_order if d not in used_days_for_subj] + [d for d in day_order if d in used_days_for_subj]
+
+            for d in preferred_days:
+                if placed:
+                    break
+                for p in p_list:
+                    if placed:
+                        break
+                    if (t["faculty_id"], d, p.ordinal) in busy_teacher:
+                        continue
+                    if (t["class_name"].lower(), d, p.ordinal) in busy_class:
+                        continue
+                    for rname in pool:
+                        if (rname.lower(), d, p.ordinal) in busy_room:
+                            continue
+                        busy_teacher.add((t["faculty_id"], d, p.ordinal))
+                        busy_class.add((t["class_name"].lower(), d, p.ordinal))
+                        busy_room.add((rname.lower(), d, p.ordinal))
+                        generated.append({
+                            "day_of_week": d,
+                            "day": day_names[d],
+                            "period_id": p.id,
+                            "period": f"P{p.ordinal}",
+                            "time": f"{p.start_time.strftime('%H:%M')} - {p.end_time.strftime('%H:%M')}",
+                            "class_name": t["class_name"],
+                            "subject": t["subject"],
+                            "faculty_id": t["faculty_id"],
+                            "teacher": t["teacher_name"],
+                            "room": rname,
+                            "type": "LAB" if t["is_lab"] else "LECTURE",
+                        })
+                        placed = True
+                        break
+            if not placed:
+                clashes.append(
+                    f"Could not place {t['subject']} ({t['class_name']}) for {t['teacher_name']} — teacher/room busy in all slots."
+                )
+
+        generated.sort(key=lambda x: (x["day_of_week"], x["time"], x["class_name"]))
+        return {
+            "id": variant_id,
+            "name": title,
+            "description": desc,
+            "slots": generated,
+            "clashes": clashes,
+        }
+
+    p_asc = list(periods)
+    p_desc = list(reversed(periods))
+    p_mid = periods[1:] + periods[:1] if len(periods) > 1 else list(periods)
+
+    templates = [
+        build_variant(
+            "balanced",
+            "Template 1: Balanced Morning",
+            "Evenly spread across Monday–Friday with morning priority.",
+            [0, 1, 2, 3, 4],
+            p_asc,
+            p_desc,
+            rotate_rooms=0,
+        ),
+        build_variant(
+            "compact",
+            "Template 2: Compact (Minimal Gaps)",
+            "Groups classes earlier in the week with fewer free gaps.",
+            [0, 2, 1, 3, 4],
+            p_mid,
+            p_asc,
+            rotate_rooms=1,
+        ),
+        build_variant(
+            "lab_grouped",
+            "Template 3: Morning Lectures + Afternoon Labs",
+            "Schedules theory lectures in early periods and labs in later slots.",
+            [1, 3, 0, 2, 4],
+            p_asc,
+            p_desc,
+            rotate_rooms=2,
+        ),
+    ]
+
+    return jsonify({
+        "term": term.to_dict(),
+        "department": department,
+        "periods": [
+            {
+                "id": p.id,
+                "ordinal": p.ordinal,
+                "label": f"P{p.ordinal}",
+                "time": f"{p.start_time.strftime('%H:%M')} - {p.end_time.strftime('%H:%M')}",
+            }
+            for p in periods
+        ],
+        "templates": templates,
+        "slots": templates[0]["slots"],
+        "clashes": templates[0]["clashes"],
+    })
+
+
+@api_v1.post("/timetable/auto-apply")
+@require_auth(roles=["HOD", "ADMIN"])
+def auto_apply_timetable():
+    from flask import current_app
+    from ..models import Course, Room, Section, Term, TermOffering, TimetableSlot
+    from ..scheduler import generate_occurrences
+
+    body = _master_body()
+    term_id = body.get("term_id")
+    department = str(body.get("department") or "Computer Science").strip()
+    slots = body.get("slots") or []
+    if not slots:
+        return api_error("auto_timetable", "missing_fields", "slots are required")
+
+    term = db.session.get(Term, int(term_id)) if term_id else Term.query.filter_by(is_active=True).first()
+    if not term:
+        return api_error("auto_timetable", "term_not_found", "No active term found", 404)
+
+    replace_existing = bool(body.get("replace_existing", False))
+    if replace_existing:
+        off_q = db.session.query(TermOffering.id).join(Section, TermOffering.section_id == Section.id).filter(TermOffering.term_id == term.id)
+        if department.lower() not in ("all", "all departments"):
+            dept_set = {d.strip().lower() for d in department.split(",") if d.strip()}
+            off_q = off_q.filter(db.func.lower(Section.department).in_(dept_set))
+        off_ids = [oid for (oid,) in off_q.all()]
+        if off_ids:
+            TimetableSlot.query.filter(TimetableSlot.offering_id.in_(off_ids)).delete(synchronize_session=False)
+            db.session.flush()
+
+    for s in slots:
+        import re
+        cls_name = str(s["class_name"]).strip()
+        clean_tokens = re.sub(r"[^A-Za-z0-9]+", " ", cls_name).split()
+        batch_year = 2023
+        letter = "A"
+        programme = cls_name
+        if len(clean_tokens) >= 2 and len(clean_tokens[-1]) == 1 and clean_tokens[-1].isalpha():
+            letter = clean_tokens[-1].upper()
+            if len(clean_tokens) >= 3 and clean_tokens[-2].isdigit() and len(clean_tokens[-2]) == 4:
+                batch_year = int(clean_tokens[-2])
+                programme = " ".join(clean_tokens[:-2]) or cls_name
+        for tok in clean_tokens:
+            if tok.isdigit() and len(tok) == 4:
+                batch_year = int(tok)
+                break
+        programme = cls_name[:64]
+
+        sec = Section.query.filter_by(programme=programme, batch_year=batch_year, letter=letter).first()
+        if not sec:
+            sec = Section(programme=programme, batch_year=batch_year, letter=letter, department=department)
+            db.session.add(sec)
+            db.session.flush()
+
+        off = TermOffering.query.filter_by(term_id=term.id, section_id=sec.id).first()
+        if not off:
+            off = TermOffering(term_id=term.id, section_id=sec.id)
+            db.session.add(off)
+            db.session.flush()
+
+        subj_title = str(s["subject"]).strip()[:128]
+        subj_code = subj_title[:32]
+        is_lab = str(s.get("type", "")).upper() == "LAB"
+        course = Course.query.filter(db.func.lower(Course.code) == subj_code.lower()).first()
+        if not course:
+            course = Course(code=subj_code, title=subj_title, is_lab=is_lab, department=department)
+            db.session.add(course)
+            db.session.flush()
+
+        rname = str(s.get("room_name") or s.get("room") or "Room 1").strip()[:64]
+        room = Room.query.filter(db.func.lower(Room.name) == rname.lower()).first()
+        if not room:
+            room = Room(name=rname, type="LAB" if is_lab else "LECTURE", capacity=40, department=department)
+            db.session.add(room)
+            db.session.flush()
+
+        slot = TimetableSlot.query.filter_by(
+            offering_id=off.id,
+            day_of_week=int(s["day_of_week"]),
+            period_id=int(s["period_id"]),
+        ).first()
+        if slot is None:
+            db.session.add(TimetableSlot(
+                offering_id=off.id,
+                course_id=course.id,
+                faculty_id=int(s["faculty_id"]),
+                room_id=room.id,
+                day_of_week=int(s["day_of_week"]),
+                period_id=int(s["period_id"]),
+            ))
+        else:
+            slot.course_id = course.id
+            slot.faculty_id = int(s["faculty_id"])
+            slot.room_id = room.id
+
+    db.session.commit()
+    generate_occurrences(current_app._get_current_object())
+    return jsonify({"applied": len(slots)})
+
+
+@api_v1.post("/timetable/clear-live")
+@require_auth(roles=["HOD", "ADMIN"])
+def clear_live_timetable():
+    """Clear live TimetableSlots for a department (or all departments for Admin)."""
+    from ..models import AttendanceSession, SessionLog, Term, TermOffering, TimetableSlot, User, WorkloadSession
+
+    body = _master_body()
+    actor = db.session.get(User, g.user_id)
+    req_dept = str(body.get("department") or "").strip()
+    if g.role != "ADMIN":
+        req_dept = actor.department if actor and actor.department else "Computer Science"
+
+    term = Term.query.filter_by(is_active=True).first()
+    if not term:
+        return jsonify({"cleared_slots": 0, "department": req_dept or "All"})
+
+    off_q = db.session.query(TermOffering.id).join(Section, TermOffering.section_id == Section.id).filter(TermOffering.term_id == term.id)
+    if req_dept and req_dept.lower() not in ("all", "all departments"):
+        dept_set = {d.strip().lower() for d in req_dept.split(",") if d.strip()}
+        off_q = off_q.filter(db.func.lower(Section.department).in_(dept_set))
+    off_ids = [oid for (oid,) in off_q.all()]
+
+    cleared_slots = 0
+    if off_ids:
+        cleared_slots = TimetableSlot.query.filter(TimetableSlot.offering_id.in_(off_ids)).delete(synchronize_session=False)
+
+    # Also clean up future/unconducted ScheduledClass occurrences without any attendance/workload logs
+    if req_dept and req_dept.lower() not in ("all", "all departments"):
+        dept_set = {d.strip().lower() for d in req_dept.split(",") if d.strip()}
+        sc_rows = ScheduledClass.query.filter(db.func.lower(ScheduledClass.department).in_(dept_set)).all()
+    else:
+        sc_rows = ScheduledClass.query.all()
+
+    for sc in sc_rows:
+        has_att = AttendanceSession.query.filter_by(class_id=str(sc.id)).first() is not None
+        has_wl = WorkloadSession.query.filter_by(scheduled_class_id=sc.id).first() is not None
+        has_log = SessionLog.query.filter_by(scheduled_class_id=sc.id).first() is not None
+        if not (has_att or has_wl or has_log):
+            db.session.delete(sc)
+
+    db.session.commit()
+    return jsonify({"cleared_slots": cleared_slots, "department": req_dept or "All Departments"})
+
+
+@api_v1.get("/public/timetable")
+def public_timetable():
+    """Public read-only live timetable for students, visitors, and guests."""
+    term = Term.query.filter_by(is_active=True).first() or Term.query.order_by(Term.id.desc()).first()
+    periods = Period.query.order_by(Period.start_time.asc()).all()
+    day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+    if term is None:
+        return jsonify({
+            "term": None,
+            "periods": [],
+            "slots": [],
+            "filters": {"teachers": [], "departments": [], "sections": [], "rooms": []},
+        })
+
+    rows = (
+        db.session.query(TimetableSlot, TermOffering, Section, Course, User, Room, Period)
+        .join(TermOffering, TimetableSlot.offering_id == TermOffering.id)
+        .join(Section, TermOffering.section_id == Section.id)
+        .join(Course, TimetableSlot.course_id == Course.id)
+        .join(User, TimetableSlot.faculty_id == User.id)
+        .join(Room, TimetableSlot.room_id == Room.id)
+        .join(Period, TimetableSlot.period_id == Period.id)
+        .filter(TermOffering.term_id == term.id)
+        .order_by(TimetableSlot.day_of_week.asc(), Period.start_time.asc())
+        .all()
+    )
+
+    slots = []
+    teachers_set, depts_set, sections_set, rooms_set = set(), set(), set(), set()
+    for slot, off, sec, course, fac, room, period in rows:
+        sec_name = f"{sec.programme} {sec.batch_year} {sec.letter}".strip()
+        dept_name = sec.department or course.department or ""
+        t_name = fac.full_name or fac.email
+        r_name = room.name or room.code
+        d_idx = int(slot.day_of_week)
+        d_name = day_names[d_idx] if 0 <= d_idx < len(day_names) else f"Day {d_idx}"
+        p_label = "Break" if getattr(period, "is_break", False) else f"P{period.ordinal}"
+        slots.append({
+            "id": slot.id,
+            "day_of_week": d_idx,
+            "day_name": d_name,
+            "period_id": period.id,
+            "period_label": p_label,
+            "start_time": period.start_time.strftime("%H:%M"),
+            "end_time": period.end_time.strftime("%H:%M"),
+            "course_code": course.code,
+            "course_title": course.title,
+            "department": dept_name,
+            "section_name": sec_name,
+            "room_name": r_name,
+            "faculty_id": fac.id,
+            "faculty_name": t_name,
+        })
+        if t_name:
+            teachers_set.add(t_name)
+        if dept_name:
+            depts_set.add(dept_name)
+        if sec_name:
+            sections_set.add(sec_name)
+        if r_name:
+            rooms_set.add(r_name)
+
+    return jsonify({
+        "term": {"id": term.id, "name": term.name},
+        "periods": [
+            {
+                "id": p.id,
+                "label": "Break" if getattr(p, "is_break", False) else f"P{p.ordinal}",
+                "start_time": p.start_time.strftime("%H:%M"),
+                "end_time": p.end_time.strftime("%H:%M"),
+            }
+            for p in periods
+        ],
+        "slots": slots,
+        "filters": {
+            "teachers": sorted(teachers_set),
+            "departments": sorted(depts_set),
+            "sections": sorted(sections_set),
+            "rooms": sorted(rooms_set),
+        },
+    })

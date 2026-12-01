@@ -34,6 +34,8 @@ export default function WorkloadAuditLogCard() {
   const [copiedHash, setCopiedHash] = useState(null);
   const [professorNames, setProfessorNames] = useState(new Map());
   const [nameError, setNameError] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -76,11 +78,25 @@ export default function WorkloadAuditLogCard() {
     }
   }
 
-  const rows = logs || [];
+  const allRows = logs || [];
+  const q = searchQuery.trim().toLowerCase();
+  const rows = allRows.filter((log) => {
+    if (statusFilter !== "ALL") {
+      if (statusFilter === "LATE" && !log.late) return false;
+      if (statusFilter !== "LATE" && log.status !== statusFilter) return false;
+    }
+    if (!q) return true;
+    const course = (log.class?.courseId || `Class #${log.classId}`).toLowerCase();
+    const room = (log.class?.room || "").toLowerCase();
+    const credited = (professorNames.get(log.professorId) || professorLabel(log.professorId)).toLowerCase();
+    const conductor = (log.conductedByName || professorLabel(log.conductedBy)).toLowerCase();
+    const tx = (log.onchainTxHash || "").toLowerCase();
+    return course.includes(q) || room.includes(q) || credited.includes(q) || conductor.includes(q) || tx.includes(q);
+  });
   const countLabel =
     logs === null
       ? "Loading…"
-      : `${rows.length} workload ${rows.length === 1 ? "entry" : "entries"} · newest first`;
+      : `${rows.length} of ${allRows.length} workload ${allRows.length === 1 ? "entry" : "entries"} · newest first`;
 
   return (
     <Card
@@ -92,6 +108,27 @@ export default function WorkloadAuditLogCard() {
         <Button variant="secondary" onClick={load} loading={loading}>
           Refresh
         </Button>
+      </div>
+
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search course, professor, room, or tx hash…"
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-2 focus:outline-primary sm:flex-1"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink focus:outline-2 focus:outline-primary"
+        >
+          <option value="ALL">All statuses</option>
+          <option value="CONDUCTED">Conducted</option>
+          <option value="CONDUCTED_ZERO_STUDENTS">0 present</option>
+          <option value="UNCONDUCTED">Unconducted</option>
+          <option value="LATE">Late only</option>
+        </select>
       </div>
 
       <div className="mt-4">
@@ -161,14 +198,13 @@ export default function WorkloadAuditLogCard() {
                       <td className={TD_CLASS}>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className={`${CHIP_CLASS} ${meta.chip}`}>{meta.label}</span>
-                          {isConducted && log.late === true ? (
-                            <span
-                              className={`${CHIP_CLASS} bg-warning-soft text-warning`}
-                              title={`Session started ${log.lateMinutes} minutes after the scheduled start`}
-                            >
+
+                          {isConducted && log.late ? (
+                            <span className={`${CHIP_CLASS} bg-warning-soft text-warning`}>
                               Late {log.lateMinutes}m
                             </span>
                           ) : null}
+
                           {isZero ? (
                             <span className={`${CHIP_CLASS} bg-surface-muted text-ink-muted`}>0 present</span>
                           ) : null}

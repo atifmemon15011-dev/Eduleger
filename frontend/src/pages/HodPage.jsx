@@ -139,8 +139,6 @@ export default function HodPage() {
       title="HOD Dashboard"
       description="Review grade corrections with their justification and IPFS evidence. Approve to apply the new grade, or reject with a reason to release the lock."
     >
-      <TimetableUploadCard />
-      <InstitutionExportCard />
       <GradeCorrectionsCard canReview />
       <WorkloadAuditLogCard />
     </PageLayout>

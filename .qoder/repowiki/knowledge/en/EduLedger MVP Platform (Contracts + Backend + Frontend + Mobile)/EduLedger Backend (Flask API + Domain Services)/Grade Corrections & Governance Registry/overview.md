@@ -1,0 +1,1 @@
+Flask endpoints for post-deadline grade corrections (FACULTY propose, HOD approve/reject via on-chain RecordAuditTrail) plus the GovernanceRegistry bootstrap client.

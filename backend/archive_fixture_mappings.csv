@@ -1,0 +1,15 @@
+occurrence_id,offering_id,mapped_by,reason
+1,150,admin@gcu.edu.pk,archive fixture from backend/seed_workload_demo.py; not a real academic section; term and slot were null
+2,150,admin@gcu.edu.pk,archive fixture from backend/seed_workload_demo.py; not a real academic section; term and slot were null
+3,150,admin@gcu.edu.pk,archive fixture from backend/seed_workload_demo.py; not a real academic section; term and slot were null
+4,150,admin@gcu.edu.pk,archive fixture from backend/seed_workload_demo.py; not a real academic section; term and slot were null
+5,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+6,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+7,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+8,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+9,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+192,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+193,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+194,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+195,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null
+196,150,admin@gcu.edu.pk,archive fixture from backend/test_workload.py; not a real academic section; term and slot were null

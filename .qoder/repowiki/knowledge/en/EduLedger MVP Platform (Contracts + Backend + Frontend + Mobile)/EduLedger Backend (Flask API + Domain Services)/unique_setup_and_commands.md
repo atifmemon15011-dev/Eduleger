@@ -1,0 +1,1 @@
+Development entry: `python run.py` (reads `.env` for FLASK_KEY/PORT). Production: `gunicorn -k gthread -w 1 run:app`. Database bootstrap is idempotent — `create_all` plus `seed_periods()` run inside `create_app()`. Tests are plain pytest modules under `backend/test_*.py`.

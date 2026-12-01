@@ -1,3 +1,4 @@
+import os
 """Attendance session endpoints (Module 1 - Zero-Proxy Attendance Engine).
 
 - POST /api/v1/session/start            - instructor opens a session for a class
@@ -20,6 +21,7 @@ import io
 import json
 
 import qrcode
+from datetime import timedelta, timezone
 from flask import current_app, g, jsonify, request
 
 from ..extensions import db
@@ -80,6 +82,23 @@ def start_session():
     denied = start_gate(scheduled_class)
     if denied is not None:
         return denied
+    if os.getenv("ALLOW_ANYTIME_SESSION_START", "false").strip().lower() not in ("1", "true", "yes"):
+        now_utc = utcnow()
+        st = scheduled_class.start_time
+        en = scheduled_class.end_time
+        if st.tzinfo is not None:
+            st = st.astimezone(timezone.utc).replace(tzinfo=None)
+        if en.tzinfo is not None:
+            en = en.astimezone(timezone.utc).replace(tzinfo=None)
+        if now_utc < (st - timedelta(minutes=15)) or now_utc > en:
+            karachi_st = (st + timedelta(hours=5)).strftime("%b %d, %I:%M %p")
+            karachi_en = (en + timedelta(hours=5)).strftime("%I:%M %p")
+            return api_error(
+                "schedule",
+                "outside_class_window",
+                f"You can only start this session during its scheduled time ({karachi_st} – {karachi_en}).",
+                403,
+            )
     class_id = str(scheduled_class.id)
 
     now = utcnow()

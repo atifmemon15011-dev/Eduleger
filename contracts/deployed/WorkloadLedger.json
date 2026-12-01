@@ -1,14 +1,14 @@
 {
   "contractName": "WorkloadLedger",
-  "network": "localhost",
-  "chainId": 31337,
-  "address": "0x9A9f2CCfdE556A7E9Ff0848998Aa4a0CFD8863AE",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "deployedAt": "2026-11-20T00:16:39.645Z",
+  "network": "sepolia",
+  "chainId": 11155111,
+  "address": "0x2A2c8ADB3aEAE081356d3378017532bAbc0269bF",
+  "deployer": "0x9CBB44AF86740938Dc5aBFd32d321449B61e095C",
+  "deployedAt": "2026-11-29T11:55:25.969Z",
   "roles": {
     "BACKEND_ROLE": {
       "label": "Backend (deployer acts as the trusted backend signer)",
-      "address": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+      "address": "0x9CBB44AF86740938Dc5aBFd32d321449B61e095C"
     }
   },
   "abi": [
